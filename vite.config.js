@@ -1,15 +1,22 @@
-import { defineConfig } from 'vite'
+﻿import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-// Конфигурация сборщика Vite для проекта Beauty Hub
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  // Настройки локального сервера разработки
-  server: {
-    // Явно задаем 127.0.0.1 (или '0.0.0.0' для доступа с телефона по Wi-Fi),
-    // чтобы избежать конфликтов маршрутизации localhost в Windows
-    host: '127.0.0.1',
-    // Фиксируем стандартный порт приложения
-    port: 5173,
-  },
+
+// Загружаем переменные окружения из .env / окружения (включая имена без префикса VITE_)
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+
+  return {
+    plugins: [react(), tailwindcss()],
+    // Пробрасываем SUPABASE_URL и SUPABASE_ANON_KEY в код приложения без приставки VITE_
+    define: {
+      'import.meta.env.SUPABASE_URL': JSON.stringify(env.SUPABASE_URL ?? process.env.SUPABASE_URL ?? ''),
+      'import.meta.env.SUPABASE_ANON_KEY': JSON.stringify(env.SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? ''),
+    },
+    server: {
+      // Фиксируем 127.0.0.1 и порт 5173 для предсказуемого запуска в Windows
+      host: '127.0.0.1',
+      port: 5173,
+    },
+  }
 })

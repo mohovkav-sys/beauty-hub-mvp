@@ -1,4 +1,5 @@
 begin;
+-- Возвращает внешний ID подтверждённого мессенджера указанного пользователя и провайдера для серверной доставки уведомлений.
 create or replace function public.auth_get_user_messenger(
   p_public_user_id uuid,
   p_provider text

@@ -188,4 +188,22 @@ revoke all on function public.client_create_booking(uuid, uuid, uuid, timestampt
 grant execute on function public.client_create_booking(uuid, uuid, uuid, timestamptz)
   to service_role;
 
+-- Дедупликация вечерней сводки: одна отправка на мастера и локальную дату.
+create table if not exists public.master_daily_digest_logs (
+  id uuid primary key default gen_random_uuid(),
+  master_id uuid not null references public.users(id) on delete cascade,
+  local_date date not null,
+  created_at timestamptz not null default now(),
+  sent_at timestamptz,
+  constraint master_daily_digest_logs_master_date_key unique(master_id, local_date)
+);
+
+create index if not exists master_daily_digest_logs_pending_idx
+  on public.master_daily_digest_logs(master_id, local_date)
+  where sent_at is null;
+
+alter table public.master_daily_digest_logs enable row level security;
+revoke all on public.master_daily_digest_logs from public, anon, authenticated;
+grant select, insert, update, delete on public.master_daily_digest_logs to service_role;
+
 commit;

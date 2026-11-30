@@ -268,6 +268,27 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
 }
 
 
+
+function localSlotIso(date: string, time: string, timezone: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  const target = Date.UTC(year, month - 1, day, hour, minute, 0);
+  let guess = target;
+  for (let i = 0; i < 4; i++) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date(guess));
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    const represented = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day),
+      Number(values.hour), Number(values.minute), Number(values.second));
+    const delta = target - represented;
+    if (!delta) break;
+    guess += delta;
+  }
+  return new Date(guess).toISOString();
+}
+
 async function masterRoute(req: Request, path: string, headers: HeadersInit) {
   const user = await sessionUser(req);
   if (!user) return json({ error: "unauthenticated" }, 401, headers);
@@ -346,6 +367,55 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     if (error) throw error;
     if (!data) return json({ error: "service_not_found" }, 404, headers);
     return json({ ok: true, service: data }, 200, headers);
+  }
+
+
+  if (path.endsWith("/master/bookings") && method === "POST") {
+    if (!await rateLimit("master-manual-booking:" + masterId, 20, 3600)) {
+      return json({ error: "rate_limited" }, 429, headers);
+    }
+    const input = await body(req);
+    const fullName = typeof input?.full_name === "string" ? input.full_name.trim() : "";
+    const phone = typeof input?.phone === "string" ? input.phone.trim() : "";
+    const serviceId = typeof input?.service_id === "string" ? input.service_id : "";
+    const date = typeof input?.date === "string" ? input.date : "";
+    const time = typeof input?.time === "string" ? input.time : "";
+    if (!fullName || fullName.length > 120 || !phoneValid(phone) ||
+        !/^[0-9a-f-]{36}$/i.test(serviceId) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !/^\d{2}:\d{2}$/.test(time)) {
+      return json({ error: "invalid_input" }, 400, headers);
+    }
+    const { data: service, error: serviceError } = await db.from("services")
+      .select("id").eq("id", serviceId).eq("master_id", masterId).eq("is_active", true).maybeSingle();
+    if (serviceError) throw serviceError;
+    if (!service) return json({ error: "service_not_available" }, 409, headers);
+    let { data: client, error: clientError } = await db.from("users")
+      .select("id,role").eq("phone", phone).maybeSingle();
+    if (clientError) throw clientError;
+    if (client && client.role !== "client") return json({ error: "phone_belongs_to_non_client" }, 409, headers);
+    if (!client) {
+      const created = await db.from("users").insert({ full_name: fullName, phone, role: "client" })
+        .select("id,role").single();
+      if (created.error) {
+        const retry = await db.from("users").select("id,role").eq("phone", phone).maybeSingle();
+        if (retry.error || !retry.data || retry.data.role !== "client") throw created.error;
+        client = retry.data;
+      } else client = created.data;
+    }
+    const { data: profile, error: profileError } = await db.from("users")
+      .select("timezone").eq("id", masterId).single();
+    if (profileError) throw profileError;
+    const slotTime = localSlotIso(date, time, profile.timezone || "Europe/Moscow");
+    const { data: bookingId, error: bookingError } = await db.rpc("client_create_booking", {
+      p_client_id: client.id, p_master_id: masterId, p_service_id: serviceId, p_slot_time: slotTime,
+    });
+    if (bookingError) {
+      const reason = String(bookingError.message || "");
+      const known = ["slot_already_booked", "master_not_working", "slot_outside_working_hours", "slot_overlaps_break", "service_not_available", "invalid_requested_time"];
+      const matched = known.find((item) => reason.includes(item));
+      return json({ error: matched || "booking_creation_failed" }, 409, headers);
+    }
+    return json({ ok: true, booking_id: bookingId, status: "pending" }, 201, headers);
   }
 
   if (path.endsWith("/master/bookings") && method === "GET") {

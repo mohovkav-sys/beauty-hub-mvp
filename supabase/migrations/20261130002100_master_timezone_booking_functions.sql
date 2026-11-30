@@ -8,6 +8,7 @@ alter table public.users
   not valid;
 alter table public.users validate constraint users_timezone_check;
 
+-- Возвращает рабочее окно мастера с приоритетом индивидуального исключения.
 create or replace function private.bh_get_master_window(p_master_id uuid, p_date date)
 returns table(is_working boolean, start_time time, end_time time, break_start time, break_end time)
 language plpgsql security definer set search_path = ''
@@ -22,14 +23,15 @@ begin
 end;
 $function$;
 
+-- Рассчитывает доступные интервалы в часовом поясе, сохранённом в профиле мастера.
 create or replace function public.client_get_availability(p_master_id uuid,p_service_id uuid,p_date date)
 returns table(slot_time timestamptz)
 language plpgsql security definer set search_path = ''
 as $function$
 declare
-  v_duration integer;
-  v_window record;
-  v_timezone text;
+  v_duration integer; -- Продолжительность услуги в минутах для проверки занятости.
+  v_window record; -- Рабочее окно мастера на целевую дату.
+  v_timezone text; -- Часовой пояс мастера из профиля users.timezone.
 begin
   select coalesce(s.duration_max_minutes,s.duration_minutes) into v_duration
   from public.services s join public.users m on m.id=s.master_id and m.role='master'
@@ -61,16 +63,17 @@ begin
 end;
 $function$;
 
+-- Создаёт запись в локальном времени мастера после транзакционной проверки доступности.
 create or replace function public.client_create_booking(p_client_id uuid,p_master_id uuid,p_service_id uuid,p_slot_time timestamptz)
 returns uuid language plpgsql security definer set search_path = ''
 as $function$
 declare
-  v_duration integer;
-  v_date date;
-  v_local_start timestamp;
-  v_window record;
-  v_booking_id uuid;
-  v_timezone text;
+  v_duration integer; -- Продолжительность услуги в минутах для проверки занятости.
+  v_date date; -- Локальная календарная дата слота в часовом поясе мастера.
+  v_local_start timestamp; -- Локальные дата и время слота без UTC-смещения.
+  v_window record; -- Рабочее окно мастера на целевую дату.
+  v_booking_id uuid; -- ID созданной записи.
+  v_timezone text; -- Часовой пояс мастера из профиля users.timezone.
 begin
   if not exists(select 1 from public.users u where u.id=p_client_id and u.role='client') then raise exception 'client_not_found'; end if;
   if not exists(select 1 from public.users u where u.id=p_master_id and u.role='master') then raise exception 'master_not_found'; end if;
@@ -97,17 +100,18 @@ begin
 end;
 $function$;
 
+-- Создаёт запрос переноса после проверки локального расписания мастера и занятости.
 create or replace function public.client_request_reschedule(p_client_id uuid,p_booking_id uuid,p_requested_slot_time timestamptz)
 returns uuid language plpgsql security definer set search_path = ''
 as $function$
 declare
-  v_booking public.bookings%rowtype;
-  v_duration integer;
-  v_local_start timestamp;
-  v_date date;
-  v_window record;
-  v_request_id uuid;
-  v_timezone text;
+  v_booking public.bookings%rowtype; -- Полная строка записи клиента, над которой выполняется операция.
+  v_duration integer; -- Продолжительность услуги в минутах для проверки занятости.
+  v_local_start timestamp; -- Локальные дата и время слота без UTC-смещения.
+  v_date date; -- Локальная календарная дата слота в часовом поясе мастера.
+  v_window record; -- Рабочее окно мастера на целевую дату.
+  v_request_id uuid; -- ID созданного запроса переноса.
+  v_timezone text; -- Часовой пояс мастера из профиля users.timezone.
 begin
   select * into v_booking from public.bookings b where b.id=p_booking_id and b.client_id=p_client_id for update;
   if not found then raise exception 'booking_not_found'; end if;

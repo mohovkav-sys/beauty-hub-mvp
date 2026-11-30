@@ -235,6 +235,26 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
       const reason = known.find(x => message.includes(x));
       return json({ error: reason ?? "booking_failed" }, reason ? 409 : 400, headers);
     }
+
+    // Новая запись от клиента — единственный тип события о записи, который отправляем мастеру в Telegram.
+    const { data: notice, error: noticeError } = await db.from("bookings")
+      .select("slot_time,client:users!bookings_client_id_fkey(full_name,phone),service:services(title),master:users!bookings_master_id_fkey(full_name,timezone)")
+      .eq("id", data).single();
+    if (noticeError) throw noticeError;
+    if (notice) {
+      const zone = notice.master?.timezone || "Europe/Moscow";
+      const when = new Intl.DateTimeFormat("ru-RU", {
+        timeZone: zone, dateStyle: "long", timeStyle: "short",
+      }).format(new Date(notice.slot_time));
+      const message = [
+        "Новая запись в Beauty Hub!",
+        "Время: " + when,
+        "Клиент: " + (notice.client?.full_name || "Клиент"),
+        "Телефон: " + (notice.client?.phone || "не указан"),
+        "Услуга: " + (notice.service?.title || "Услуга"),
+      ].join("\\n");
+      await notifyTelegram(input.master_id, message);
+    }
     return json({ ok: true, booking_id: data, status: "pending" }, 201, headers);
   }
 
@@ -510,6 +530,24 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     return json({ ok: true, booking_id: bookingId, status: "confirmed" }, 201, headers);
   }
 
+  // История услуг клиента видна мастеру только в рамках его собственных завершённых/прошлых записей.
+  const clientHistoryMatch = path.match(/\\/master\\/clients\\/([0-9a-f-]{36})\\/history$/i);
+  if (clientHistoryMatch && method === "GET") {
+    const clientId = clientHistoryMatch[1];
+    const { data: client, error: clientError } = await db.from("users")
+      .select("id,full_name,phone").eq("id", clientId).eq("role", "client").maybeSingle();
+    if (clientError) throw clientError;
+    if (!client) return json({ error: "client_not_found" }, 404, headers);
+
+    const { data: bookings, error: historyError } = await db.from("bookings")
+      .select("id,slot_time,status,duration_minutes,service_title_snapshot,price_snapshot,service:services(title,price,duration_minutes)")
+      .eq("master_id", masterId).eq("client_id", clientId)
+      .order("slot_time", { ascending: false });
+    if (historyError) throw historyError;
+    if (!bookings?.length) return json({ error: "client_history_not_found" }, 404, headers);
+    return json({ client, history: bookings }, 200, headers);
+  }
+
   if (path.endsWith("/master/bookings") && method === "GET") {
     const url = new URL(req.url);
     const from = url.searchParams.get("from");
@@ -525,7 +563,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     const nextDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
     const endIso = localSlotIso(nextDate, "00:00", profile.timezone || "Europe/Moscow");
     const { data, error } = await db.from("bookings")
-      .select("id,client_id,master_id,service_id,slot_time,status,created_at,duration_minutes,notification_channel,client:users!bookings_client_id_fkey(id,full_name,phone),service:services!bookings_service_id_fkey(id,title,price,duration_minutes,duration_max_minutes),change_requests:booking_change_requests(id,requested_slot_time,status,created_at)")
+      .select("id,client_id,master_id,service_id,slot_time,status,created_at,duration_minutes,service_title_snapshot,price_snapshot,notification_channel,client:users!bookings_client_id_fkey(id,full_name,phone),service:services!bookings_service_id_fkey(id,title,price,duration_minutes,duration_max_minutes),change_requests:booking_change_requests(id,requested_slot_time,status,created_at),conflicts:booking_conflicts(id,conflict_type,description,created_at,resolved_at)")
       .eq("master_id", masterId).gte("slot_time", startIso).lt("slot_time", endIso)
       .order("slot_time", { ascending: true });
     if (error) throw error;

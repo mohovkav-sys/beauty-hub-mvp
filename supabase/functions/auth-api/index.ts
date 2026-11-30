@@ -541,11 +541,10 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
 
     const { data: bookings, error: historyError } = await db.from("bookings")
       .select("id,slot_time,status,duration_minutes,service_title_snapshot,price_snapshot,service:services(title,price,duration_minutes)")
-      .eq("master_id", masterId).eq("client_id", clientId)
+      .eq("master_id", masterId).eq("client_id", clientId).eq("status", "completed")
       .order("slot_time", { ascending: false });
     if (historyError) throw historyError;
-    if (!bookings?.length) return json({ error: "client_history_not_found" }, 404, headers);
-    return json({ client, history: bookings }, 200, headers);
+    return json({ client, history: bookings ?? [] }, 200, headers);
   }
 
   if (path.endsWith("/master/bookings") && method === "GET") {

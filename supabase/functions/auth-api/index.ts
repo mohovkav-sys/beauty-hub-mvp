@@ -505,12 +505,85 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       is_active: input.is_active !== false,
     };
     if (typeof input.id === "string" && /^[0-9a-f-]{36}$/i.test(input.id)) {
+      const { data: currentService, error: currentServiceError } = await db.from("services")
+        .select("id,title,price,duration_minutes,duration_max_minutes")
+        .eq("id", input.id).eq("master_id", masterId).maybeSingle();
+      if (currentServiceError) throw currentServiceError;
+      if (!currentService) return json({ error: "service_not_found" }, 404, headers);
+
+      const { data: futureBookings, error: futureBookingsError } = await db.from("bookings")
+        .select("id,slot_time,duration_minutes,client:users!bookings_client_id_fkey(full_name),service:services!bookings_service_id_fkey(duration_minutes,duration_max_minutes)")
+        .eq("master_id", masterId).eq("service_id", input.id)
+        .in("status", ["pending", "confirmed"]).gte("slot_time", new Date().toISOString());
+      if (futureBookingsError) throw futureBookingsError;
+
+      const priceChanged = Number(currentService.price) !== price;
+      const durationChanged = Number(currentService.duration_max_minutes || currentService.duration_minutes) !== maxDuration;
+      const timeConflicts: Array<{ booking_id: string; conflict_type: string; description: string }> = [];
+
+      if (durationChanged && futureBookings?.length) {
+        const { data: allFuture, error: allFutureError } = await db.from("bookings")
+          .select("id,slot_time,duration_minutes,service:services!bookings_service_id_fkey(title,duration_minutes,duration_max_minutes)")
+          .eq("master_id", masterId).in("status", ["pending", "confirmed"])
+          .gte("slot_time", new Date().toISOString()).order("slot_time", { ascending: true });
+        if (allFutureError) throw allFutureError;
+
+        for (const booking of futureBookings) {
+          const startAt = new Date(booking.slot_time).getTime();
+          const newEnd = startAt + maxDuration * 60000;
+          for (const other of allFuture || []) {
+            if (other.id === booking.id) continue;
+            const otherStart = new Date(other.slot_time).getTime();
+            const otherDuration = Number(other.duration_minutes || other.service?.duration_max_minutes ||
+              other.service?.duration_minutes || 0);
+            const otherEnd = otherStart + otherDuration * 60000;
+            if (otherStart < newEnd && otherEnd > startAt) {
+              const description = (booking.client?.full_name || "Клиент") + " — " + currentService.title +
+                ": новая длительность пересекается с записью «" + (other.service?.title || "услуга") + "».";
+              timeConflicts.push({ booking_id: booking.id, conflict_type: "service_duration_changed", description });
+              timeConflicts.push({
+                booking_id: other.id,
+                conflict_type: "service_duration_changed",
+                description: "Конфликт с записью " + (booking.client?.full_name || "клиента") +
+                  " после изменения длительности услуги «" + currentService.title + "».",
+              });
+            }
+          }
+        }
+      }
+
+      const needsConfirmation = (priceChanged && (futureBookings?.length || 0) > 0) || timeConflicts.length > 0;
+      if (needsConfirmation && input.force !== true) {
+        return json({
+          error: "service_change_requires_confirmation",
+          price_changed: priceChanged,
+          future_bookings_count: futureBookings?.length || 0,
+          conflicts: timeConflicts,
+        }, 409, headers);
+      }
+
       const { data, error } = await db.from("services").update(payload)
         .eq("id", input.id).eq("master_id", masterId)
         .select("id,master_id,title,price,duration_minutes,duration_max_minutes,description,direction,image_url,equipment,show_equipment,materials,show_materials,is_active").maybeSingle();
       if (error) throw error;
       if (!data) return json({ error: "service_not_found" }, 404, headers);
-      return json({ ok: true, service: data }, 200, headers);
+      if (input.force === true && timeConflicts.length) {
+        const { data: existing, error: existingError } = await db.from("booking_conflicts")
+          .select("booking_id").eq("master_id", masterId).is("resolved_at", null)
+          .in("booking_id", [...new Set(timeConflicts.map((item) => item.booking_id))]);
+        if (existingError) throw existingError;
+        const activeIds = new Set((existing || []).map((item) => item.booking_id));
+        const fresh = timeConflicts.filter((item) => !activeIds.has(item.booking_id));
+        if (fresh.length) {
+          const batchId = crypto.randomUUID();
+          const { error: conflictError } = await db.from("booking_conflicts").insert(fresh.map((item) => ({
+            batch_id: batchId, master_id: masterId, booking_id: item.booking_id,
+            conflict_type: item.conflict_type, description: item.description,
+          })));
+          if (conflictError) throw conflictError;
+        }
+      }
+      return json({ ok: true, service: data, conflicts: timeConflicts.length }, 200, headers);
     }
     const { data, error } = await db.from("services")
       .insert({ ...payload, master_id: masterId })

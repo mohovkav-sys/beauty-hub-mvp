@@ -402,4 +402,5 @@ grant execute on function public.client_create_booking(uuid,uuid,uuid,timestampt
 grant execute on function public.client_cancel_booking(uuid,uuid) to service_role;
 grant execute on function public.client_request_reschedule(uuid,uuid,timestamptz) to service_role;
 
+grant select, insert, update, delete on public.users, public.services, public.schedule, public.bookings to service_role;
 commit;

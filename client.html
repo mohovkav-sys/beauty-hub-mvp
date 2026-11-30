@@ -828,7 +828,7 @@
         const master=getMaster(selectedMasterId),service=getService(selectedServiceId);
         if(!master||!service)return;
         const cacheKey=master.id+':'+service.id;
-        if(!force&&availabilityCacheKey===cacheKey&&Object.keys(availabilityCalendar).length){renderDateChoices();loadSlots();return;}
+        if(!force&&availabilityCacheKey===cacheKey&&Object.keys(availabilityCalendar).length){const todayKey=dateKeyInZone(new Date(),master.timezone||getZone()),nearest=Object.keys(availabilityCalendar).sort().find(k=>k>=todayKey&&(availabilityCalendar[k]||[]).length>0);if(nearest){selectedDateKey=nearest;availabilityMonth=nearest.slice(0,7)+'-01';selectedSlot=null;}renderDateChoices();loadSlots();return;}
         availabilityCacheKey=cacheKey;availabilityCalendar={};
         $('#time-slots').innerHTML='<p class="section-sub">Ищем ближайшую свободную дату…</p>';
         try{

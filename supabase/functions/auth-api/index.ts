@@ -84,6 +84,18 @@ async function rateLimit(scope: string, limit: number, seconds: number) {
   if (error) throw error;
   return data === true;
 }
+async function notifyTelegram(userId: string, message: string) {
+  try {
+    const { data, error } = await db.rpc("auth_get_user_messenger", {
+      p_public_user_id: userId, p_provider: "telegram",
+    });
+    if (error) throw error;
+    if (typeof data === "string" && data) await telegramSend(data, message);
+  } catch {
+    console.warn("Telegram notification could not be delivered");
+  }
+}
+
 function getCookie(req: Request, name: string) {
   const raw = req.headers.get("cookie") ?? "";
   for (const part of raw.split(";")) {
@@ -385,6 +397,17 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       const matched = known.find((item) => reason.includes(item));
       return json({ error: matched || "change_request_failed" }, 409, headers);
     }
+    const { data: changedBooking } = await db.from("bookings")
+      .select("client_id,slot_time,service:services(title)").eq("id", data).single();
+    const { data: masterProfile } = await db.from("users").select("timezone").eq("id", masterId).single();
+    if (changedBooking) {
+      const when = new Intl.DateTimeFormat("ru-RU", {
+        timeZone: masterProfile?.timezone || "Europe/Moscow", dateStyle: "long", timeStyle: "short",
+      }).format(new Date(changedBooking.slot_time));
+      await notifyTelegram(changedBooking.client_id, input.accept
+        ? "Мастер подтвердил перенос записи. " + (changedBooking.service?.title || "") + " — " + when + "."
+        : "Мастер отклонил запрос на перенос. Свяжитесь с мастером, чтобы выбрать другое время.");
+    }
     return json({ ok: true, booking_id: data, status: input.accept ? "accepted" : "declined" }, 200, headers);
   }
 
@@ -404,7 +427,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       return json({ error: "invalid_input" }, 400, headers);
     }
     const { data: service, error: serviceError } = await db.from("services")
-      .select("id").eq("id", serviceId).eq("master_id", masterId).eq("is_active", true).maybeSingle();
+      .select("id,title").eq("id", serviceId).eq("master_id", masterId).eq("is_active", true).maybeSingle();
     if (serviceError) throw serviceError;
     if (!service) return json({ error: "service_not_available" }, 409, headers);
     let { data: client, error: clientError } = await db.from("users")
@@ -436,6 +459,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     const { error: confirmError } = await db.from("bookings").update({ status: "confirmed" })
       .eq("id", bookingId).eq("master_id", masterId).eq("status", "pending");
     if (confirmError) throw confirmError;
+    await notifyTelegram(client.id, "Мастер записал вас на услугу «" + service.title + "». Дата и время: " + date + " в " + time + ". Запись подтверждена.");
     return json({ ok: true, booking_id: bookingId, status: "confirmed" }, 201, headers);
   }
 
@@ -478,6 +502,20 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
         .update({ status: "cancelled", resolved_at: new Date().toISOString() })
         .eq("booking_id", data.id).eq("status", "pending");
       if (requestError) throw requestError;
+    }
+    if (nextStatus === "confirmed" || nextStatus === "cancelled") {
+      const { data: notice } = await db.from("bookings")
+        .select("client_id,slot_time,service:services(title)").eq("id", data.id).single();
+      const { data: masterProfile } = await db.from("users").select("timezone").eq("id", masterId).single();
+      if (notice) {
+        const when = new Intl.DateTimeFormat("ru-RU", {
+          timeZone: masterProfile?.timezone || "Europe/Moscow", dateStyle: "long", timeStyle: "short",
+        }).format(new Date(notice.slot_time));
+        const message = nextStatus === "confirmed"
+          ? "Ваша запись подтверждена мастером. " + (notice.service?.title || "") + " — " + when + "."
+          : "Мастер отменил вашу запись на " + when + ". Если нужна новая дата, выберите время в личном кабинете.";
+        await notifyTelegram(notice.client_id, message);
+      }
     }
     return json({ ok: true, booking: data }, 200, headers);
   }

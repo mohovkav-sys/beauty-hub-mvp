@@ -1,7 +1,7 @@
 (() => {
 'use strict';
-// API — адрес защищённой Edge Function; $ и $ — короткие DOM-селекторы одного и всех элементов.
-const API='/api/auth', $=(s,r=document)=>r.querySelector(s), $=(s,r=document)=>Array.from(r.querySelectorAll(s));
+// API — адрес защищённой Edge Function; $ и $$ — короткие DOM-селекторы одного и всех элементов.
+const API='/api/auth', $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const pad=n=>String(n).padStart(2,'0'), money=n=>new Intl.NumberFormat('ru-RU').format(Number(n)||0)+' ₽';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());

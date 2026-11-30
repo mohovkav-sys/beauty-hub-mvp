@@ -749,7 +749,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
   }
 
   // Изменяет длительность одной записи атомарно: проверка пересечений и запись конфликтов выполняются в PostgreSQL.
-  const bookingDurationMatch = path.match(/\\/master\\/bookings\\/([0-9a-f-]{36})\\/duration$/i);
+  const bookingDurationMatch = path.match(/^\/master\/bookings\/([0-9a-f-]{36})\/duration$/i);
   if (bookingDurationMatch && method === "POST") {
     const input = await body(req);
     const duration = Number(input?.duration_minutes);

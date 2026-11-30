@@ -668,9 +668,12 @@
       'use strict';
       // API — единая точка входа для защищённых запросов личного кабинета клиента.
       const API='/api/auth';
+      // Находит первый DOM-элемент по CSS-селектору внутри указанного корня.
       const $=(selector,root=document)=>root.querySelector(selector);
       const $$=(selector,root=document)=>Array.from(root.querySelectorAll(selector));
+      // Форматирует числовую сумму в рублях для отображения в кабинете.
       const money=n=>new Intl.NumberFormat('ru-RU').format(Number(n)||0)+' ₽';
+      // Экранирует HTML-спецсимволы перед вставкой пользовательских/серверных строк в разметку.
       const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       const titles={
         overview:['Личный кабинет','Здесь всё о ваших записях и услугах'],
@@ -685,6 +688,7 @@
       // Выбор в сценарии записи: идентификаторы услуги/мастера, локальная дата мастера и выбранный UTC-слот.\n      let selectedServiceId=null,selectedMasterId=null,selectedDateKey=null,selectedSlot=null;
       // Управление календарём и диалогами: смещение дат, режим новой записи/переноса, подтверждаемое действие и таймер уведомления.\n      let dateOffset=0,bookingMode='new',modalAction=null,toastTimer=null;
 
+      // Отправляет запрос к auth-api с cookie текущей сессии; разбирает JSON и выбрасывает ошибку с HTTP-статусом.
       async function api(path,options={}){
         const response=await fetch(API+path,{credentials:'same-origin',...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})}});
         let data={};try{data=await response.json()}catch{}
@@ -692,17 +696,26 @@
         return data;
       }
       function showToast(message){const n=$('#toast');n.textContent=message;n.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.hidden=true,3500);}
+      // Получает календарную дату в заданном часовом поясе, не полагаясь на часовой пояс устройства.
       function dateKeyInZone(date=new Date(),zone='Europe/Moscow'){
         const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
         const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${v.year}-${v.month}-${v.day}`;
       }
+      // Сдвигает дату YYYY-MM-DD на календарное число дней через UTC-компоненты.
       function addDateKey(key,days){const [y,m,d]=key.split('-').map(Number);const x=new Date(Date.UTC(y,m-1,d+days));return `${x.getUTCFullYear()}-${String(x.getUTCMonth()+1).padStart(2,'0')}-${String(x.getUTCDate()).padStart(2,'0')}`;}
+      // Создаёт Date для форматирования календарной даты без случайного сдвига дня.
       function dateObj(key){return new Date(key+'T06:00:00Z');}
+      // Форматирует календарную дату на русском языке в переданном часовом поясе.
       function fmtDate(key,zone,opts={weekday:'long',day:'numeric',month:'long'}){return new Intl.DateTimeFormat('ru-RU',{...opts,timeZone:zone}).format(dateObj(key));}
+      // Форматирует ISO-момент времени на русском языке в часовом поясе мастера.
       function fmtTime(iso,zone){return new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:zone}).format(new Date(iso));}
+      // Находит услугу по ID; возвращает null, если каталог пуст.
       function getService(id){return services.find(x=>x.id===id)||services[0]||null;}
+      // Находит мастера по ID; возвращает null, если список пуст.
       function getMaster(id){return masters.find(x=>x.id===id)||masters[0]||null;}
+      // Определяет часовой пояс выбранного мастера или профиля клиента.
       function getZone(){return getMaster(selectedMasterId)?.timezone||profile?.timezone||'Europe/Moscow';}
+      // Заполняет поля и подписи профиля данными авторизованного пользователя.
       function setProfileUI(){
         if(!profile)return;
         const name=profile.full_name||'Клиент';
@@ -718,11 +731,13 @@
         const placeholder='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><rect width="160" height="160" rx="80" fill="#f0d7f3"/><text x="80" y="94" text-anchor="middle" font-family="Arial" font-size="54" font-weight="700" fill="#51145c">'+initials+'</text></svg>');
         ['#client-avatar','#client-avatar-large'].forEach(sel=>{const img=$(sel);if(img)img.src=profile.avatar_url||placeholder;});
       }
+      // Выбирает ближайшую активную запись клиента из загруженной истории.
       function refreshActive(){
         const now=Date.now();
         activeVisit=bookings.filter(b=>['pending','confirmed'].includes(b.status)&&new Date(b.slot_time).getTime()>now)
           .sort((a,b)=>new Date(a.slot_time)-new Date(b.slot_time))[0]||null;
       }
+      // Параллельно загружает профиль, каталог, записи и избранное; обновляет состояние и экраны.
       async function loadAll(){
         const [serviceData,bookingData,favoriteData,profileData]=await Promise.all([
           api('/client/services'),api('/client/bookings'),api('/client/favorites'),api('/client/profile')
@@ -738,7 +753,9 @@
         if(!selectedDateKey)selectedDateKey=dateKeyInZone(new Date(),getZone());
         renderActiveVisit();renderServices();renderHistory();renderFavorites();renderBooking();
       }
+      // Переключает раздел кабинета клиента и обновляет содержимое активного экрана.
       function openView(name){if(!titles[name])return;currentView=name;$$('.view').forEach(v=>v.hidden=v.id!==`view-${name}`);$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('#page-title').textContent=titles[name][0];$('#page-subtitle').textContent=titles[name][1];if(name==='booking')renderBooking();if(name==='overview')renderActiveVisit();window.scrollTo({top:0,behavior:'smooth'});}
+      // Показывает ближайшую запись клиента или пустое состояние, если активной записи нет.
       function renderActiveVisit(){
         const host=$('#active-appointment-content');
         if(!activeVisit){host.innerHTML='<div class="appointment-kicker">Ваш следующий визит</div><h2 class="appointment-title">Пока нет активной записи</h2><p class="appointment-master">Самое время запланировать немного заботы о себе.</p><div class="appointment-actions"><button class="btn" data-go="booking">Записаться на процедуру ↗</button></div>';return;}
@@ -747,22 +764,26 @@
         const status=activeVisit.status==='pending'?'Ожидает подтверждения мастером':'Запись подтверждена';
         host.innerHTML=`<div class="appointment-kicker">Ваш следующий визит · ${status}</div><h2 class="appointment-title">${escapeHtml(s?.name||activeVisit.services?.title||'Процедура')}</h2><p class="appointment-master">Мастер: <strong>${escapeHtml(m?.name||activeVisit.users?.full_name||'Мастер')}</strong></p><div class="appointment-date"><div class="date-tile"><strong>${new Intl.DateTimeFormat('ru-RU',{day:'numeric',timeZone:zone}).format(d)}</strong><span>${new Intl.DateTimeFormat('ru-RU',{month:'short',timeZone:zone}).format(d).replace('.','')}</span></div><div><div class="time-big">${fmtTime(activeVisit.slot_time,zone)}</div><div class="date-full">${new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:zone}).format(d)}</div></div></div><div class="appointment-actions"><button class="btn secondary" data-reschedule>Перенести запись</button><button class="btn secondary" data-cancel-visit ${canCancel?'':'disabled'}>Отменить запись</button></div><p class="cancel-note">Бесплатная отмена доступна не позднее чем за 3 часа до визита.${canCancel?'':' Срок бесплатной отмены уже истёк.'}</p>`;
       }
+      // Отображает доступные услуги и действия записи/добавления мастера в избранное.
       function renderServices(){
         const categories=[...new Set(services.map(s=>s.category).filter(Boolean))];
         $('#service-filters').innerHTML=['Все услуги',...categories].map(c=>`<button class="filter-chip ${serviceFilter===c?'active':''}" data-filter="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
         const filtered=services.filter(s=>serviceFilter==='Все услуги'||s.category===serviceFilter);
         $('#service-list').innerHTML=filtered.length?filtered.map(s=>`<article class="service-item"><div class="service-item-top"><span class="service-symbol">✧</span><span class="tag">${escapeHtml(s.category)}</span></div><h3>${escapeHtml(s.name)}</h3><p>${escapeHtml(s.desc)}</p><button class="text-link" data-add-favorite="${s.masterId}">♡ Добавить мастера в избранное</button><div class="service-item-bottom"><span><strong class="service-price">${money(s.price)}</strong><small class="service-duration">${s.duration} минут</small></span><button class="btn" data-select-service="${s.id}">Записаться</button></div></article>`).join(''):'<p class="section-sub">Пока нет доступных услуг.</p>';
       }
+      // Строит историю записей клиента из API и связанных профилей/услуг.
       function renderHistory(){
         const list=$('#history-list');
         if(!bookings.length){list.innerHTML='<p class="section-sub">У вас пока нет записей.</p>';return;}
         list.innerHTML=bookings.map(b=>{const dt=new Date(b.slot_time),m=getMaster(b.master_id),s=getService(b.service_id),zone=m?.timezone||'Europe/Moscow';const label=b.status==='completed'?'Завершено':b.status==='cancelled'?'Отменено':b.status==='pending'?'Ожидает подтверждения':'Подтверждено';return `<div class="history-item"><div class="history-date"><strong>${new Intl.DateTimeFormat('ru-RU',{day:'2-digit',timeZone:zone}).format(dt)}</strong><span>${new Intl.DateTimeFormat('ru-RU',{month:'short',timeZone:zone}).format(dt)}</span></div><div class="history-info"><strong>${escapeHtml(s?.name||b.services?.title||'Услуга')}</strong><span>${escapeHtml(m?.name||b.users?.full_name||'Мастер')} · ${fmtTime(b.slot_time,zone)} · ${b.duration_minutes||s?.duration||''} минут</span></div><strong class="history-price">${money(b.services?.price||s?.price||0)}</strong><span class="tag ${b.status==='completed'?'green':''}">${label}</span></div>`;}).join('');
       }
+      // Отображает сохранённых мастеров клиента.
       function renderFavorites(){
         const host=$('#favorite-masters-grid');
         if(!favorites.length){host.innerHTML='<p class="section-sub">В избранном пока нет мастеров. Добавить мастера можно будет из каталога.</p>';return;}
         host.innerHTML=favorites.map(f=>{const m=f.users||getMaster(f.master_id);return `<article class="master-card"><div class="master-card-head"><span class="master-initial">${escapeHtml((m?.full_name||'М').split(' ').map(x=>x[0]).slice(0,2).join(''))}</span><div><h3>${escapeHtml(m?.full_name||'Мастер')}</h3><p>${escapeHtml(m?.specialization||'Специалист')}</p></div></div><button class="btn" data-book-master="${f.master_id}">Записаться к мастеру ↗</button><button class="text-link" data-remove-favorite="${f.master_id}">Убрать из избранного</button></article>`;}).join('');
       }
+      // Строит шаги выбора услуги, мастера, даты и времени.
       function renderBooking(){
         if(!services.length){$('#booking-service-list').innerHTML='<p>Услуги пока не добавлены.</p>';$('#booking-master-list').innerHTML='';$('#time-slots').innerHTML='';return;}
         const selected=getService(selectedServiceId);if(!selected)return;
@@ -773,12 +794,14 @@
         $('#booking-master-list').innerHTML=matching.map(m=>`<button type="button" class="booking-master ${m.id===selectedMasterId?'selected':''}" data-book-master-choice="${m.id}"><span class="master-initial">${escapeHtml(m.name.split(' ').map(x=>x[0]).slice(0,2).join(''))}</span><strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.role)}</small></button>`).join('');
         renderDateChoices();updateBookingSummary();loadSlots();
       }
+      // Рисует доступные даты с учётом часового пояса выбранного мастера.
       function renderDateChoices(){
         const zone=getZone();if(!selectedDateKey)selectedDateKey=dateKeyInZone(new Date(),zone);
         const first=addDateKey(selectedDateKey,dateOffset);const dates=Array.from({length:7},(_,i)=>addDateKey(first,i));
         $('#calendar-month').textContent=fmtDate(dates[0],zone,{month:'long',year:'numeric'});
         $('#date-strip').innerHTML=dates.map(key=>`<button type="button" class="date-choice ${key===selectedDateKey?'selected':''}" data-date="${key}"><span>${fmtDate(key,zone,{weekday:'short'})}</span><strong>${fmtDate(key,zone,{day:'numeric'})}</strong><small>•</small></button>`).join('');
       }
+      // Запрашивает свободные слоты у сервера и показывает состояния загрузки/ошибки/пустого результата.
       async function loadSlots(){
         const host=$('#time-slots');host.innerHTML='<p class="section-sub">Проверяем свободное время…</p>';
         const master=getMaster(selectedMasterId),service=getService(selectedServiceId);if(!master||!service){host.innerHTML='<p class="section-sub">Выберите мастера и услугу.</p>';return;}
@@ -791,6 +814,7 @@
         }catch(e){host.innerHTML='<p class="section-sub">Не удалось загрузить свободное время. Попробуйте ещё раз.</p>';showToast('Ошибка загрузки расписания.');}
         updateBookingSummary();
       }
+      // Обновляет итог выбранной услуги, мастера, даты, времени и стоимости.
       function updateBookingSummary(){
         const s=getService(selectedServiceId),m=getMaster(selectedMasterId);if(!s||!m)return;
         $('#summary-service').textContent=s.name;$('#summary-master').textContent=m.name;
@@ -802,8 +826,11 @@
         $('#booking-status-line').innerHTML='<div class="status-line">Вы ещё не отправили заявку</div>';
         $('#summary-note').textContent='Заявка будет отправлена мастеру. Запись станет подтверждённой после ответа мастера.';
       }
+      // Открывает диалог с текстом и callback-действием после подтверждения.
       function showModal(title,copy,action){$('#modal-title').textContent=title;$('#modal-copy').textContent=copy;modalAction=action;$('#modal-backdrop').hidden=false;}
+      // Закрывает диалог и очищает отложенное действие.
       function closeModal(){$('#modal-backdrop').hidden=true;modalAction=null;}
+      // Проверяет трёхчасовое окно отмены и отправляет запрос отмены на сервер.
       async function requestCancel(){
         if(!activeVisit)return;
         if(new Date(activeVisit.slot_time).getTime()-Date.now()<3*60*60*1000){showToast('Бесплатная отмена доступна не позднее чем за 3 часа до визита. Свяжитесь с мастером.');return;}
@@ -812,6 +839,7 @@
           catch(e){showToast(e.data?.error==='cancellation_window_closed'?'Срок бесплатной отмены уже истёк. Свяжитесь с мастером.':'Не удалось отменить запись.');}
         });
       }
+      // Переводит сценарий в режим запроса переноса текущей записи.
       function beginReschedule(){if(!activeVisit)return;bookingMode='reschedule';selectedServiceId=activeVisit.service_id;selectedMasterId=activeVisit.master_id;selectedDateKey=dateKeyInZone(new Date(),getZone());selectedSlot=null;dateOffset=0;openView('booking');showToast('Выберите новую дату и время. Запрос подтвердит мастер.');}
 
       $$('.nav-item').forEach(b=>b.addEventListener('click',()=>openView(b.dataset.view)));
@@ -843,12 +871,14 @@
       $('#modal-backdrop').addEventListener('click',e=>{if(e.target.id==='modal-backdrop')closeModal();});
       $('#modal-accept').addEventListener('click',async()=>{const fn=modalAction;closeModal();if(fn)await fn();});
       const sidebar=$('#client-sidebar'),sidebarToggle=$('#sidebar-toggle');
+      // Открывает/закрывает мобильную панель и синхронизирует ARIA-состояние.
       function setSidebarOpen(open){sidebar.classList.toggle('is-open',open);sidebarToggle.setAttribute('aria-expanded',String(open));sidebarToggle.textContent=open?'×':'☰';}
       sidebarToggle.addEventListener('click',()=>setSidebarOpen(!sidebar.classList.contains('is-open')));
       document.addEventListener('click',e=>{if(matchMedia('(max-width: 980px)').matches&&!sidebar.contains(e.target))setSidebarOpen(false);});
       $('#save-profile').addEventListener('click',async()=>{const full_name=$('#profile-name').value.trim();if(!full_name){showToast('Введите имя и фамилию.');return;}try{const data=await api('/client/profile',{method:'POST',body:JSON.stringify({full_name})});profile=data.profile;setProfileUI();showToast('Профиль сохранён.');}catch{showToast('Не удалось сохранить профиль.');}});
       $('#logout-button').addEventListener('click',async e=>{e.preventDefault();try{await api('/logout',{method:'POST',body:'{}'});}finally{location.href='index.html';}});
       $('#global-search').addEventListener('keydown',e=>{if(e.key==='Enter'){const q=e.target.value.trim().toLowerCase();if(!q)return;serviceFilter='Все услуги';renderServices();openView('services');const found=services.find(s=>s.name.toLowerCase().includes(q)||s.category.toLowerCase().includes(q));showToast(found?'Найдена услуга: '+found.name:'Подходящие услуги не найдены.');}});
+      // Проверяет сессию и роль клиента, затем загружает данные кабинета.
       async function init(){
         try{
           const session=await api('/session');if(!session.authenticated){location.href='index.html?next=client.html';return;}

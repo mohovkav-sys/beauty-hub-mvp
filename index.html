@@ -558,6 +558,7 @@
           <span id="auth-account-role"></span>
         </div>
         <div class="auth-actions">
+          <a class="button" id="auth-open-cabinet" href="client.html" hidden>Открыть личный кабинет</a>
           <button class="button button-outline" type="button" id="auth-logout">Выйти из аккаунта</button>
         </div>
       </div>
@@ -760,6 +761,9 @@
         accountPanel.hidden = !currentUser;
         authButton.textContent = currentUser ? "Мой аккаунт" : "Войти";
         if (currentUser) {
+          const cabinetLink = document.getElementById("auth-open-cabinet");
+          cabinetLink.hidden = currentUser.role !== "client";
+          cabinetLink.href = currentUser.role === "master" ? "master.html" : "client.html";
           document.getElementById("auth-account-name").textContent = currentUser.full_name || "Аккаунт Beauty Hub";
           document.getElementById("auth-account-phone").textContent = currentUser.phone || "";
           document.getElementById("auth-account-role").textContent = currentUser.role === "master" ? "Кабинет мастера" : "Кабинет клиента";
@@ -826,7 +830,9 @@
           codeInput.value = "";
           await refreshSession();
           showStatus("Вход выполнен.");
-          setTimeout(closeModal, 650);
+          const next = new URLSearchParams(location.search).get("next");
+          if (next === "client.html" || next === "master.html") setTimeout(() => location.href = next, 650);
+          else setTimeout(closeModal, 650);
         } catch (error) {
           showStatus(error.message === "expired" ? "Срок действия кода истёк. Запросите новый." : "Код неверный или уже использован. Проверьте его и попробуйте ещё раз.", true);
         }

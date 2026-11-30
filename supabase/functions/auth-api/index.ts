@@ -198,6 +198,33 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
     return json({ bookings: data ?? [] }, 200, headers);
   }
 
+  if (path.endsWith("/client/availability-range") && method === "GET") {
+    if (!await rateLimit(`availability-range:${user.public_user_id}`, 30, 900)) return json({ error: "rate_limited" }, 429, headers);
+    const url = new URL(req.url);
+    const masterId = url.searchParams.get("master_id") || "";
+    const serviceId = url.searchParams.get("service_id") || "";
+    const from = url.searchParams.get("from") || "";
+    const days = Number(url.searchParams.get("days") || "62");
+    if (!/^[0-9a-f-]{36}$/i.test(masterId) || !/^[0-9a-f-]{36}$/i.test(serviceId) ||
+        !/^\\d{4}-\\d{2}-\\d{2}$/.test(from) || !Number.isInteger(days) || days < 1 || days > 62) {
+      return json({ error: "invalid_input" }, 400, headers);
+    }
+    const dates: Record<string, string[]> = {};
+    const [year, month, day] = from.split("-").map(Number);
+    const startDate = new Date(Date.UTC(year, month - 1, day));
+    for (let i = 0; i < days; i++) {
+      const date = new Date(startDate.getTime() + i * 86400000).toISOString().slice(0, 10);
+      const { data, error } = await db.rpc("client_get_availability", {
+        p_master_id: masterId, p_service_id: serviceId, p_date: date,
+      });
+      if (error) throw error;
+      dates[date] = (data ?? []).map((slot: { slot_time: string } | string) =>
+        typeof slot === "string" ? slot : slot.slot_time
+      );
+    }
+    return json({ dates }, 200, headers);
+  }
+
   if (path.endsWith("/client/availability") && method === "GET") {
     if (!await rateLimit(`availability:${user.public_user_id}`, 120, 900)) return json({ error: "rate_limited" }, 429, headers);
     const url = new URL(req.url);
@@ -820,6 +847,31 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       }
     }
     return json({ ok: true, booking: data }, 200, headers);
+  }
+
+  if (path.endsWith("/master/availability-range") && method === "GET") {
+    const url = new URL(req.url);
+    const serviceId = url.searchParams.get("service_id") || "";
+    const from = url.searchParams.get("from") || "";
+    const days = Number(url.searchParams.get("days") || "62");
+    if (!/^[0-9a-f-]{36}$/i.test(serviceId) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(from) ||
+        !Number.isInteger(days) || days < 1 || days > 62) {
+      return json({ error: "invalid_input" }, 400, headers);
+    }
+    const dates: Record<string, string[]> = {};
+    const [year, month, day] = from.split("-").map(Number);
+    const startDate = new Date(Date.UTC(year, month - 1, day));
+    for (let i = 0; i < days; i++) {
+      const date = new Date(startDate.getTime() + i * 86400000).toISOString().slice(0, 10);
+      const { data, error } = await db.rpc("client_get_availability", {
+        p_master_id: masterId, p_service_id: serviceId, p_date: date,
+      });
+      if (error) throw error;
+      dates[date] = (data ?? []).map((slot: { slot_time: string } | string) =>
+        typeof slot === "string" ? slot : slot.slot_time
+      );
+    }
+    return json({ dates }, 200, headers);
   }
 
   if (path.endsWith("/master/availability") && method === "GET") {

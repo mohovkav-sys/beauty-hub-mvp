@@ -799,8 +799,13 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       if (error.message?.includes("booking_not_found_or_not_editable")) {
         return json({ error: "booking_not_found_or_not_editable" }, 404, headers);
       }
-      if (error.message?.includes("invalid_duration")) return json({ error: "invalid_duration" }, 400, headers);
-      throw error;
+      if (error.message?.includes("invalid_duration")) return json({ error: "invalid_duration", message: "Длительность должна быть от 5 до 600 минут." }, 400, headers);
+      console.error("master_update_booking_duration failed", { code: error.code, message: error.message, details: error.details, hint: error.hint });
+      return json({
+        error: "booking_duration_update_failed",
+        message: "База данных отклонила изменение длительности. Запись не была изменена.",
+        details: [error.code ? "Код: " + error.code : "", error.message || "", error.details || ""].filter(Boolean).join(" — ").slice(0, 700)
+      }, 500, headers);
     }
     if (data?.requires_confirmation) {
       return json({ error: "booking_duration_requires_confirmation", ...data }, 409, headers);

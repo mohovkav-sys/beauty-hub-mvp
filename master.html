@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#51145c">
+  <meta name="description" content="Личный кабинет мастера Beauty Hub">
+  <title>Кабинет мастера — Beauty Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --purple-50:#f8eef9;
+      --purple-100:#f0d7f3;
+      --purple-200:#e5b0ec;
+      --purple-300:#d27cdd;
+      --purple-400:#c437dc;
+      --purple-500:#a728b8;
+      --purple-600:#90249f;
+      --purple-700:#741d82;
+      --purple-800:#51145c;
+      --purple-900:#2b0b31;
+      --yellow:#fff13f;
+      --ink:#1a1a1a;
+      --muted:#737373;
+      --line:#ece9ed;
+      --soft:#f7f6f7;
+      --white:#fff;
+      --success-bg:#f0faed;
+      --success-text:#326d2e;
+      --page:1240px;
+      --gutter:20px;
+      --radius:22px;
+      --shadow:0 18px 48px rgba(48,15,54,.08);
+    }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; scroll-padding-top:92px; }
+    body { margin:0; color:var(--ink); background:#fff; font-family:'Manrope',Arial,sans-serif; font-size:15px; line-height:1.55; overflow-x:hidden; }
+    button,input,select,textarea { font:inherit; }
+    button { cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    img { display:block; max-width:100%; }
+    [hidden] { display:none !important; }
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid var(--yellow); outline-offset:3px; }
+    .app-shell { width:min(var(--page),calc(100% - 48px)); margin:28px auto; display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
+    .sidebar { grid-column:span 3; min-height:calc(100vh - 56px); position:sticky; top:20px; overflow:hidden; display:flex; flex-direction:column; padding:24px 18px; border-radius:22px; color:var(--white); background:linear-gradient(155deg,var(--purple-700),var(--purple-900)); box-shadow:var(--shadow); z-index:30; }
+    .brand { display:flex; align-items:center; gap:12px; padding:0 8px 26px; border-bottom:1px solid rgba(255,255,255,.17); }
+    .brand-mark { width:48px; height:48px; flex:0 0 48px; display:grid; place-items:center; border-radius:15px; background:var(--white); color:var(--purple-700); font-size:19px; font-weight:800; letter-spacing:-.1em; }
+    .brand-name { font-size:14px; line-height:1.1; font-weight:800; letter-spacing:.12em; white-space:nowrap; }
+    .brand-sub { display:block; margin-top:5px; color:var(--purple-100); font-size:10px; font-weight:500; letter-spacing:.02em; }
+    .side-label { margin:26px 10px 10px; color:var(--purple-200); font-size:10px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+    .side-nav { display:flex; flex-direction:column; gap:6px; }
+    .nav-item { width:100%; min-height:48px; display:flex; align-items:center; gap:12px; padding:0 13px; border:0; border-radius:13px; background:transparent; color:rgba(255,255,255,.8); text-align:left; font-size:12px; font-weight:700; transition:background .2s,color .2s,transform .2s; }
+    .nav-item:hover { background:rgba(255,255,255,.17); color:var(--white); transform:translateX(2px); }
+    .nav-item.active { background:var(--purple-50); color:var(--purple-800); box-shadow:0 7px 18px rgba(48,15,54,.08); }
+    .nav-ico { width:25px; height:25px; flex:0 0 25px; display:grid; place-items:center; border-radius:8px; background:rgba(255,255,255,.17); font-size:15px; }
+    .nav-item.active .nav-ico { background:var(--purple-100); }
+    .nav-count { margin-left:auto; min-width:21px; height:21px; display:grid; place-items:center; padding:0 5px; border-radius:50px; background:rgba(255,255,255,.17); color:var(--white); font-size:10px; }
+    .nav-item.active .nav-count { background:var(--purple-200); color:var(--purple-900); }
+    .side-spacer { flex:1; min-height:32px; }
+    .sidebar-tip { margin:22px 4px 18px; padding:15px; border:1px solid rgba(255,255,255,.17); border-radius:16px; background:rgba(255,255,255,.17); }
+    .sidebar-tip strong { display:block; font-size:12px; }
+    .sidebar-tip p { margin:6px 0 0; color:var(--purple-100); font-size:10px; line-height:1.55; }
+    .side-user { display:flex; align-items:center; gap:10px; padding:16px 5px 0; border-top:1px solid rgba(255,255,255,.17); }
+    .side-avatar { width:38px; height:38px; flex:0 0 38px; display:grid; place-items:center; border-radius:50%; background:var(--purple-200); color:var(--purple-900); font-weight:800; }
+    .side-user strong { display:block; font-size:11px; }
+    .side-user span { color:var(--purple-200); font-size:10px; }
+    .logout-link { margin-top:12px; border:1px solid rgba(255,255,255,.17); background:rgba(255,255,255,.06); text-decoration:none; }
+    .logout-link .nav-ico { background:rgba(255,255,255,.12); }
+    .logout-link:hover { background:var(--purple-50); color:var(--purple-800); border-color:var(--purple-50); }
+    .logout-link:hover .nav-ico { background:var(--purple-100); }
+    .sidebar-toggle { display:none; }
+    .main { grid-column:span 9; min-width:0; }
+    .topbar { min-height:76px; display:flex; justify-content:space-between; align-items:center; gap:18px; margin-bottom:20px; padding:14px 20px; border:1px solid var(--line); border-radius:22px; background:var(--white); box-shadow:var(--shadow); }
+    .topbar-title { min-width:0; }
+    .topbar-title h1 { margin:0; font-size:26px; line-height:1.08; font-weight:700; letter-spacing:-.055em; }
+    .topbar-title p { margin:5px 0 0; color:var(--muted); font-size:11px; }
+    .topbar-actions { display:flex; align-items:center; gap:10px; }
+    .search-box { width:min(240px,25vw); height:42px; display:flex; align-items:center; gap:8px; padding:0 13px; border:1px solid var(--line); border-radius:12px; background:var(--white); color:var(--muted); }
+    .search-box input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:11px; }
+    .icon-button { width:42px; height:42px; display:grid; place-items:center; border:1px solid var(--line); border-radius:12px; background:var(--white); color:var(--purple-700); font-size:17px; }
+    .view { animation:fadeIn .25s ease both; }
+    @keyframes fadeIn { from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:translateY(0)} }
+    .panel { min-width:0; border:1px solid var(--line); border-radius:var(--radius); background:var(--white); box-shadow:var(--shadow); }
+    .panel-pad { padding:22px; }
+    .eyebrow { margin:0 0 8px; color:var(--purple-600); font-size:11px; font-weight:800; letter-spacing:.16em; text-transform:uppercase; }
+    .section-heading { margin:0; font-size:clamp(24px,2.1vw,30px); line-height:1.08; letter-spacing:-.055em; font-weight:700; }
+    .section-sub { margin:7px 0 0; color:var(--muted); font-size:13px; }
+    .heading-row { display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:17px; }
+    .heading-actions { display:flex; align-items:center; flex-wrap:wrap; gap:9px; }
+    .text-link { border:0; background:transparent; color:var(--purple-600); font-size:11px; font-weight:800; }
+    .text-link:hover { color:var(--purple-800); text-decoration:underline; }
+    .btn { min-height:43px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 17px; border:0; border-radius:999px; background:var(--purple-500); color:var(--white); font-size:12px; font-weight:800; box-shadow:0 8px 20px rgba(167,40,184,.17); transition:transform .2s ease,background .2s ease,box-shadow .2s ease; }
+    .btn:hover { transform:translateY(-2px); background:var(--purple-700); box-shadow:0 12px 24px rgba(116,29,130,.2); }
+    .btn.secondary { border:1px solid #bdb8bf; border-radius:999px; background:rgba(255,255,255,.82); color:var(--ink); box-shadow:none; }
+    .btn.secondary:hover { background:var(--purple-50); color:var(--purple-800); border-color:var(--purple-300); }
+    .btn.soft { background:var(--purple-100); color:var(--purple-900); box-shadow:none; }
+    .btn.yellow { background:var(--yellow); color:var(--purple-900); box-shadow:none; }
+    .btn.green { background:var(--success-bg); color:var(--success-text); box-shadow:none; }
+    .btn.outline { border:1px solid var(--purple-300); background:var(--white); color:var(--purple-700); box-shadow:none; }
+    .btn:disabled { cursor:not-allowed; opacity:.72; transform:none; }
+    .tag { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:50px; background:var(--purple-50); color:var(--purple-700); font-size:10px; font-weight:800; white-space:nowrap; }
+    .tag.green { background:var(--success-bg); color:var(--success-text); }
+    .tag.yellow { background:var(--yellow); color:var(--purple-900); }
+    .tag.hidden-tag { background:var(--soft); color:var(--muted); }
+    .muted { color:var(--muted); }
+    .toolbar-row { display:flex; gap:9px; align-items:center; flex-wrap:wrap; margin-bottom:17px; }
+    .input, .select, .textarea { width:100%; min-height:43px; padding:10px 13px; border:1px solid #e4dfe6; border-radius:11px; background:var(--white); color:var(--ink); font-size:12px; }
+    .textarea { min-height:94px; resize:vertical; line-height:1.55; }
+    .field { display:flex; flex-direction:column; gap:7px; margin-bottom:13px; }
+    .field label { color:#514a54; font-size:11px; font-weight:800; }
+    .field-hint { color:var(--muted); font-size:10px; }
+    .empty { padding:34px 20px; border:1px dashed var(--purple-200); border-radius:18px; background:var(--purple-50); text-align:center; color:var(--muted); }
+
+    /* Shared profile and quick metrics */
+    .overview-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:var(--gutter); margin-bottom:20px; }
+    .welcome-card { grid-column:span 5; padding:22px; }
+    .welcome-head { display:flex; align-items:center; gap:14px; }
+    .welcome-avatar { width:74px; height:74px; flex:0 0 74px; display:grid; place-items:center; border:4px solid var(--purple-100); border-radius:50%; background:var(--purple-50); color:var(--purple-800); font-size:19px; font-weight:800; }
+    .welcome-name { margin:0; font-size:22px; line-height:1.1; letter-spacing:-.045em; }
+    .welcome-role { margin:5px 0 0; color:var(--purple-600); font-size:11px; font-weight:800; }
+    .welcome-copy { margin:15px 0 0; color:var(--muted); font-size:12px; }
+    .stats-grid { grid-column:span 7; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gutter); }
+    .stat-card { display:flex; flex-direction:column; justify-content:space-between; padding:18px; }
+    .stat-card span { color:var(--muted); font-size:11px; }
+    .stat-card strong { display:block; margin-top:12px; font-size:30px; line-height:1; letter-spacing:-.055em; }
+    .stat-card small { margin-top:7px; color:var(--purple-600); font-size:10px; font-weight:700; }
+    .overview-lower { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:var(--gutter); }
+    .today-panel { grid-column:span 7; padding:22px; }
+    .quick-panel { grid-column:span 5; padding:22px; }
+    .mini-appointment { display:grid; grid-template-columns:70px minmax(0,1fr) auto; align-items:center; gap:13px; padding:14px 0; border-bottom:1px solid var(--line); }
+    .mini-appointment:last-child { border-bottom:0; }
+    .mini-time { padding:10px 7px; border-radius:12px; background:var(--purple-50); color:var(--purple-700); text-align:center; font-size:13px; font-weight:800; }
+    .mini-appointment strong { display:block; font-size:12px; }
+    .mini-appointment small { display:block; margin-top:3px; color:var(--muted); font-size:10px; }
+    .quick-links { display:grid; gap:10px; }
+    .quick-link { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--white); color:var(--ink); text-align:left; transition:border-color .2s,transform .2s; }
+    .quick-link:hover { border-color:var(--purple-300); transform:translateY(-2px); }
+    .quick-link span:first-child { color:var(--purple-600); font-weight:800; }
+
+    /* Applications dashboard and master-created booking flow */
+    .applications-hero { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:22px; margin-bottom:20px; padding:24px 26px; border-radius:var(--radius); background:linear-gradient(125deg,var(--purple-800),var(--purple-700)); color:var(--white); box-shadow:var(--shadow); }
+    .applications-hero .eyebrow { color:var(--purple-100); }
+    .applications-hero h2 { margin:0; font-size:clamp(22px,2.4vw,30px); line-height:1.08; letter-spacing:-.055em; font-weight:700; }
+    .applications-hero p:not(.eyebrow) { margin:8px 0 0; color:rgba(255,255,255,.82); font-size:12px; max-width:620px; }
+    .applications-hero-action { display:flex; align-items:center; gap:14px; }
+    .applications-hero-count { min-width:72px; text-align:center; }
+    .applications-hero-count strong { display:block; color:var(--yellow); font-size:30px; line-height:1; }
+    .applications-hero-count span { display:block; margin-top:5px; color:var(--purple-100); font-size:9px; }
+    .applications-hero .btn { min-height:48px; padding:0 20px; background:var(--yellow); color:var(--purple-900); box-shadow:none; }
+    .applications-hero .btn:hover { background:var(--white); }
+    .applications-layout { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
+    .applications-main { grid-column:span 8; padding:20px; }
+    .applications-aside { grid-column:span 4; padding:20px; }
+    .application-list { display:grid; gap:10px; }
+    .application-card { padding:15px; border:1px solid var(--purple-100); border-radius:16px; background:linear-gradient(135deg,var(--white),var(--purple-50)); }
+    .application-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+    .application-card h3 { margin:7px 0 3px; font-size:13px; font-weight:800; }
+    .application-card p { margin:0; color:var(--muted); font-size:10px; }
+    .application-card-meta { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; margin-top:9px; color:var(--muted); font-size:10px; }
+    .application-card-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .application-card-actions .btn { min-height:34px; padding:0 13px; font-size:10px; }
+    .application-stat { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0; border-bottom:1px solid var(--line); }
+    .application-stat:last-child { border-bottom:0; }
+    .application-stat span { color:var(--muted); font-size:11px; }
+    .application-stat strong { color:var(--purple-700); font-size:17px; }
+    .new-booking-layout { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
+    .new-booking-main { grid-column:span 7; display:grid; gap:14px; }
+    .new-booking-side { grid-column:span 5; position:sticky; top:20px; padding:21px; }
+    .booking-step { padding:19px; }
+    .booking-step-head { display:flex; align-items:flex-start; gap:12px; margin-bottom:14px; }
+    .booking-step-number { width:29px; height:29px; flex:0 0 29px; display:grid; place-items:center; border-radius:50%; background:var(--purple-100); color:var(--purple-800); font-size:11px; font-weight:800; }
+    .booking-step-head h3 { margin:0; font-size:15px; line-height:1.25; font-weight:800; }
+    .booking-step-head p { margin:4px 0 0; color:var(--muted); font-size:10px; }
+    .new-booking-select { width:100%; min-height:48px; padding:0 13px; border:1px solid var(--line); border-radius:12px; background:var(--white); color:var(--ink); font-size:12px; }
+    .date-strip { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:7px; }
+    .date-choice { min-width:0; min-height:72px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:1px solid var(--line); border-radius:13px; background:var(--white); color:var(--ink); }
+    .date-choice span { color:var(--muted); font-size:9px; text-transform:capitalize; }
+    .date-choice strong { font-size:17px; line-height:1; }
+    .date-choice small { color:var(--purple-400); font-size:9px; }
+    .date-choice.selected { border-color:var(--purple-500); background:var(--purple-50); color:var(--purple-800); box-shadow:0 5px 14px rgba(167,40,184,.1); }
+    .date-choice.selected span { color:var(--purple-600); }
+    .date-strip-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
+    .date-strip-head strong { font-size:11px; text-transform:capitalize; }
+    .date-strip-nav { display:flex; gap:6px; }
+    .date-strip-nav button { width:29px; height:29px; border:1px solid var(--purple-100); border-radius:50%; background:var(--white); color:var(--purple-700); }
+    .new-time-groups { display:grid; gap:12px; }
+    .new-time-group-title { margin-bottom:7px; color:var(--muted); font-size:10px; font-weight:800; }
+    .new-time-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+    .new-time-choice { min-height:37px; border:1px solid var(--line); border-radius:10px; background:var(--white); color:var(--ink); font-size:10px; font-weight:700; }
+    .new-time-choice:hover { border-color:var(--purple-300); background:var(--purple-50); }
+    .new-time-choice.selected { border-color:var(--purple-500); background:var(--purple-500); color:var(--white); }
+    .client-phone-field { display:flex; align-items:center; min-height:43px; border:1px solid #e4dfe6; border-radius:11px; background:var(--white); overflow:hidden; }
+    .client-phone-field span { display:grid; place-items:center; align-self:stretch; min-width:52px; border-right:1px solid var(--line); background:var(--purple-50); color:var(--purple-800); font-size:13px; font-weight:800; }
+    .client-phone-field input { width:100%; min-width:0; min-height:41px; padding:0 12px; border:0; outline:0; background:transparent; color:var(--ink); font-size:12px; }
+    .new-booking-summary-title { margin:0; font-size:18px; font-weight:800; letter-spacing:-.035em; }
+    .summary-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); font-size:11px; }
+    .summary-row span { color:var(--muted); }
+    .summary-row strong { text-align:right; font-size:11px; }
+    .summary-total { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:17px 0; color:var(--purple-800); font-size:13px; font-weight:800; }
+    .summary-total strong { color:var(--purple-600); font-size:22px; }
+    .new-booking-side .btn { width:100%; min-height:48px; }
+    .new-booking-help { margin:11px 0 0; color:var(--muted); font-size:10px; line-height:1.5; }
+
+    /* Services and price editor */
+    .service-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:17px; }
+    .segmented { display:inline-flex; flex-wrap:wrap; gap:5px; padding:4px; border:1px solid var(--line); border-radius:999px; background:var(--soft); }
+    .segmented button { min-height:34px; padding:0 13px; border:0; border-radius:999px; background:transparent; color:var(--muted); font-size:11px; font-weight:800; }
+    .segmented button.active { background:var(--purple-500); color:var(--white); box-shadow:0 5px 14px rgba(167,40,184,.17); }
+    .service-list { display:grid; gap:10px; }
+    .service-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:14px; padding:16px 18px; border:1px solid var(--line); border-radius:17px; background:var(--white); transition:border-color .2s,transform .2s; }
+    .service-row:hover { border-color:var(--purple-300); transform:translateY(-1px); }
+    .service-row.is-hidden { background:var(--soft); }
+    .service-row-main { display:flex; align-items:flex-start; gap:13px; min-width:0; }
+    .service-symbol { width:42px; height:42px; flex:0 0 42px; display:grid; place-items:center; border-radius:13px; background:var(--purple-50); color:var(--purple-700); font-size:18px; }
+    .service-info { min-width:0; }
+    .service-info h3 { margin:0; font-size:14px; line-height:1.35; font-weight:800; }
+    .service-info p { margin:5px 0 0; color:var(--muted); font-size:11px; }
+    .service-meta { display:flex; align-items:center; flex-wrap:wrap; gap:7px 13px; margin-top:8px; color:var(--muted); font-size:10px; }
+    .service-price { color:var(--purple-600); font-size:17px; font-weight:800; white-space:nowrap; }
+    .service-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:7px; }
+    .icon-action { width:35px; height:35px; display:grid; place-items:center; border:1px solid var(--line); border-radius:10px; background:var(--white); color:var(--purple-700); font-size:14px; }
+    .icon-action:hover { border-color:var(--purple-300); background:var(--purple-50); }
+    .service-image-strip { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+    .service-thumb { width:48px; height:38px; border:1px solid var(--line); border-radius:8px; object-fit:cover; }
+    .price-download { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-top:20px; padding:19px 21px; border:1px solid var(--purple-100); border-radius:17px; background:var(--purple-50); }
+    .price-download strong { display:block; font-size:13px; }
+    .price-download p { margin:4px 0 0; color:var(--muted); font-size:10px; }
+
+    /* Bookings: calendar and selected-day list */
+    .bookings-layout { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
+    .calendar-panel { grid-column:span 7; padding:20px; }
+    .day-panel { grid-column:span 5; padding:20px; }
+    .calendar-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:15px; }
+    .calendar-head strong { font-size:14px; font-weight:800; }
+    .calendar-nav { display:flex; gap:6px; }
+    .calendar-nav button { width:34px; height:34px; border:1px solid var(--purple-100); border-radius:50%; background:var(--white); color:var(--purple-700); font-size:17px; }
+    .calendar-nav #booking-today,.calendar-nav #schedule-today { width:auto; min-width:62px; padding:0 11px; border-radius:999px; font-size:10px; font-weight:800; }
+    .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; }
+    .weekday { padding:7px 0; color:var(--muted); text-align:center; font-size:10px; font-weight:800; }
+    .calendar-day { position:relative; min-height:64px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:1px solid transparent; border-radius:12px; background:var(--white); color:var(--ink); }
+    .calendar-day:hover { border-color:var(--purple-300); background:var(--purple-50); }
+    .calendar-day.outside { color:#969096; }
+    .calendar-day.selected { border-color:var(--purple-500); background:var(--purple-50); color:var(--purple-800); }
+    .calendar-day.today .day-number { background:var(--yellow); color:var(--purple-900); }
+    .day-number { width:29px; height:29px; display:grid; place-items:center; border-radius:50%; font-size:12px; font-weight:800; }
+    .day-dots { display:flex; gap:3px; min-height:5px; }
+    .day-dots i { width:5px; height:5px; border-radius:50%; background:var(--purple-500); }
+    .day-dots i.pending { background:var(--yellow); border:1px solid var(--purple-700); }
+    .day-total { color:var(--muted); font-size:8px; }
+    .day-summary { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 13px; padding:12px 13px; border-radius:13px; background:var(--purple-50); }
+    .day-summary strong { font-size:12px; }
+    .day-summary span { color:var(--purple-700); font-size:10px; font-weight:800; }
+    .booking-list { display:grid; gap:9px; }
+    .booking-item { padding:13px; border:1px solid var(--line); border-radius:14px; background:var(--white); }
+    .booking-item-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+    .booking-time { color:var(--purple-700); font-size:16px; font-weight:800; line-height:1.1; }
+    .booking-item h3 { margin:6px 0 2px; font-size:12px; }
+    .booking-item p { margin:0; color:var(--muted); font-size:10px; }
+    .booking-item-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; }
+    .booking-item-actions .btn { min-height:33px; padding:0 11px; font-size:10px; }
+    .empty-day { padding:27px 15px; border:1px dashed var(--purple-200); border-radius:15px; background:var(--purple-50); text-align:center; }
+    .empty-day strong { display:block; font-size:13px; }
+    .empty-day p { margin:5px 0 0; color:var(--muted); font-size:10px; }
+
+    /* Schedule: day/week toggles and half-hour availability */
+    .schedule-layout { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:var(--gutter); align-items:start; }
+    .schedule-calendar-panel { grid-column:span 7; padding:20px; }
+    .schedule-editor-panel { grid-column:span 5; padding:20px; position:sticky; top:20px; }
+    .schedule-day.is-off { background:var(--soft); color:var(--muted); }
+    .schedule-day.is-work::after { content:''; width:5px; height:5px; margin-top:1px; border-radius:50%; background:var(--purple-500); }
+    .schedule-day.selected { border-color:var(--purple-500); background:var(--purple-50); }
+    .schedule-day.is-off .day-number { color:var(--muted); }
+    .schedule-mode-row { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:13px; }
+    .selection-note { margin:0 0 13px; color:var(--muted); font-size:10px; }
+    .schedule-actions { display:flex; flex-wrap:wrap; gap:7px; margin:13px 0; }
+    .schedule-actions .btn { min-height:36px; padding:0 12px; font-size:10px; }
+    .range-fields { display:grid; grid-template-columns:1fr 1fr auto; align-items:end; gap:8px; margin:14px 0 13px; }
+    .range-fields label { display:block; margin-bottom:5px; color:var(--muted); font-size:10px; font-weight:800; }
+    .range-fields input { width:100%; height:38px; padding:0 9px; border:1px solid #e4dfe6; border-radius:10px; background:var(--white); color:var(--ink); font-size:11px; }
+    .range-fields .btn { min-height:38px; padding:0 11px; font-size:10px; }
+    .slot-legend { display:flex; flex-wrap:wrap; gap:12px; margin:13px 0 8px; color:var(--muted); font-size:10px; }
+    .slot-legend span { display:inline-flex; align-items:center; gap:5px; }
+    .legend-dot { width:9px; height:9px; border-radius:50%; background:var(--purple-500); }
+    .legend-dot.closed { background:var(--soft); border:1px solid var(--line); }
+    .slot-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; max-height:330px; overflow:auto; padding:2px; }
+    .slot { min-height:34px; border:1px solid var(--line); border-radius:9px; background:var(--soft); color:var(--muted); font-size:10px; font-weight:700; transition:background .2s,border-color .2s,color .2s; }
+    .slot.open { border-color:var(--purple-300); background:var(--purple-50); color:var(--purple-800); }
+    .slot:hover { border-color:var(--purple-500); }
+    .week-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; margin:12px 0; }
+    .week-day { min-height:38px; border:1px solid var(--purple-100); border-radius:10px; background:var(--white); color:var(--muted); font-size:10px; font-weight:800; }
+    .week-day.selected { border-color:var(--purple-500); background:var(--purple-500); color:var(--white); }
+    .week-overview { display:grid; gap:7px; margin-top:12px; }
+    .week-overview-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 10px; border-radius:10px; background:var(--soft); font-size:10px; }
+    .week-overview-row strong { color:var(--purple-700); }
+
+    /* Modal and toast */
+    .modal-backdrop { position:fixed; z-index:70; inset:0; display:grid; place-items:center; padding:20px; background:rgba(28,9,31,.58); backdrop-filter:blur(7px); }
+    .modal { width:min(100%,620px); max-height:min(92vh,820px); overflow:auto; padding:30px; border:1px solid var(--purple-100); border-radius:26px; background:var(--white); box-shadow:0 30px 90px rgba(0,0,0,.24); }
+    .modal-head { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; margin-bottom:19px; }
+    .modal h2 { margin:0 35px 7px 0; font-size:26px; line-height:1.08; letter-spacing:-.05em; }
+    .modal-intro { margin:0; color:var(--muted); font-size:11px; }
+    .modal-close { width:37px; height:37px; flex:0 0 37px; border:1px solid var(--line); border-radius:50%; background:var(--white); color:var(--purple-700); font-size:20px; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; }
+    .field.full { grid-column:1/-1; }
+    .image-upload { display:flex; align-items:center; justify-content:center; min-height:82px; padding:15px; border:1px dashed var(--purple-300); border-radius:13px; background:var(--purple-50); color:var(--purple-700); text-align:center; font-size:11px; font-weight:800; cursor:pointer; }
+    .image-previews { display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
+    .image-previews img { width:72px; height:62px; object-fit:cover; border:1px solid var(--line); border-radius:10px; }
+    .modal-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:9px; margin-top:18px; }
+    .toast { position:fixed; z-index:90; right:24px; bottom:24px; max-width:min(360px,calc(100% - 32px)); padding:13px 17px; border-radius:13px; background:var(--purple-900); color:var(--white); box-shadow:var(--shadow); font-size:11px; font-weight:700; }
+
+    @media (max-width:1200px) {
+      .search-box { width:min(190px,20vw); }
+      .service-row { grid-template-columns:minmax(0,1fr); }
+      .service-actions { justify-content:flex-start; padding-left:55px; }
+    }
+    @media (max-width:980px) {
+      .app-shell { width:calc(100% - 88px); margin:18px 14px 18px 74px; gap:14px; }
+      .sidebar { position:fixed; left:10px; top:14px; bottom:14px; width:56px; min-height:0; padding:14px 7px; border-radius:18px; transition:width .24s ease,padding .24s ease,box-shadow .24s ease; }
+      .brand { justify-content:center; gap:0; padding:0 0 10px; }
+      .brand-mark { width:39px; height:39px; flex-basis:39px; border-radius:12px; font-size:16px; }
+      .brand-copy,.side-label,.nav-text,.nav-count,.side-spacer,.sidebar-tip,.side-user { display:none; }
+      .sidebar-toggle { width:39px; height:39px; flex:0 0 39px; display:grid; place-items:center; margin:9px auto 0; border:1px solid rgba(255,255,255,.2); border-radius:12px; background:rgba(255,255,255,.12); color:var(--white); font-size:18px; transition:background .2s ease,transform .2s ease; }
+      .sidebar-toggle:hover { background:rgba(255,255,255,.2); }
+      .side-nav { align-items:center; gap:7px; overflow-y:auto; overflow-x:hidden; padding-top:12px; }
+      .nav-item { width:42px; min-width:42px; min-height:44px; justify-content:center; gap:10px; margin:0 auto; padding:0; overflow:hidden; white-space:nowrap; }
+      .nav-ico { width:25px; height:25px; flex:0 0 25px; font-size:15px; }
+      .logout-link { width:42px; min-width:42px; min-height:44px; margin: auto auto 0; padding:0; justify-content:center; }
+      .logout-link .nav-text { display:none; }
+      .sidebar.is-open { width:250px; padding:18px 14px; box-shadow:0 18px 48px rgba(48,15,54,.2); }
+      .sidebar.is-open .brand { justify-content:flex-start; gap:12px; }
+      .sidebar.is-open .brand-copy,.sidebar.is-open .side-label,.sidebar.is-open .nav-text,.sidebar.is-open .nav-count,.sidebar.is-open .side-spacer,.sidebar.is-open .sidebar-tip,.sidebar.is-open .side-user { display:block; }
+      .sidebar.is-open .side-nav { align-items:stretch; overflow-y:auto; }
+      .sidebar.is-open .nav-item { width:100%; min-width:0; margin:0; padding:0 12px; justify-content:flex-start; }
+      .sidebar.is-open .logout-link { width:100%; min-width:0; margin:12px 0 0; padding:0 12px; justify-content:flex-start; }
+      .sidebar.is-open .logout-link .nav-text { display:block; }
+      .sidebar.is-open .nav-count { display:grid; }
+      .sidebar.is-open .side-user { display:flex; }
+      .sidebar.is-open .sidebar-tip { display:block; }
+      .main { grid-column:1/-1; }
+      .schedule-editor-panel { position:relative; top:auto; }
+    }
+    @media (hover:hover) and (pointer:fine) and (max-width:980px) {
+      .sidebar:hover,.sidebar:focus-within { width:250px; padding:18px 14px; box-shadow:0 18px 48px rgba(48,15,54,.2); }
+      .sidebar:hover .brand,.sidebar:focus-within .brand { justify-content:flex-start; gap:12px; }
+      .sidebar:hover .brand-copy,.sidebar:focus-within .brand-copy,.sidebar:hover .side-label,.sidebar:focus-within .side-label,.sidebar:hover .nav-text,.sidebar:focus-within .nav-text,.sidebar:hover .side-spacer,.sidebar:focus-within .side-spacer,.sidebar:hover .sidebar-tip,.sidebar:focus-within .sidebar-tip,.sidebar:hover .side-user,.sidebar:focus-within .side-user { display:block; }
+      .sidebar:hover .side-nav,.sidebar:focus-within .side-nav { align-items:stretch; overflow-y:auto; }
+      .sidebar:hover .nav-item,.sidebar:focus-within .nav-item { width:100%; min-width:0; margin:0; padding:0 12px; justify-content:flex-start; }
+      .sidebar:hover .logout-link,.sidebar:focus-within .logout-link { width:100%; min-width:0; margin:12px 0 0; padding:0 12px; justify-content:flex-start; }
+      .sidebar:hover .logout-link .nav-text,.sidebar:focus-within .logout-link .nav-text { display:block; }
+      .sidebar:hover .nav-count,.sidebar:focus-within .nav-count { display:grid; }
+      .sidebar:hover .side-user,.sidebar:focus-within .side-user { display:flex; }
+    }
+    @media (max-width:700px) {
+      .app-shell { width:calc(100% - 78px); margin:10px 10px 10px 68px; gap:13px; }
+      .sidebar { left:8px; top:8px; bottom:8px; width:52px; padding:11px 6px; border-radius:18px; }
+      .sidebar.is-open { width:min(248px,calc(100vw - 80px)); padding:14px 11px; }
+      .brand { padding:0 0 10px; }
+      .brand-mark { width:36px; height:36px; flex-basis:36px; }
+      .sidebar-toggle { width:36px; height:36px; flex-basis:36px; margin-top:10px; }
+      .side-nav { gap:5px; padding-top:9px; }
+      .nav-item { width:38px; min-width:38px; min-height:40px; font-size:10px; }
+      .nav-ico { width:22px; height:22px; flex-basis:22px; font-size:13px; }
+      .sidebar.is-open .nav-item { width:100%; min-width:0; }
+      .topbar { min-height:62px; padding:11px 13px; border-radius:22px; }
+      .topbar-title h1 { font-size:22px; }
+      .topbar-title p { font-size:9px; }
+      .search-box { display:none; }
+      .icon-button { width:36px; height:36px; }
+      .overview-grid,.overview-lower,.bookings-layout,.schedule-layout,.applications-layout,.new-booking-layout { grid-template-columns:1fr; }
+      .applications-hero { grid-template-columns:1fr; align-items:start; }
+      .applications-hero-action { justify-content:space-between; }
+      .applications-main,.applications-aside,.new-booking-main,.new-booking-side { grid-column:1/-1; }
+      .new-booking-side { position:relative; top:auto; }
+      .welcome-card,.stats-grid,.today-panel,.quick-panel,.calendar-panel,.day-panel,.schedule-calendar-panel,.schedule-editor-panel { grid-column:1/-1; }
+      .stats-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      .service-row { padding:14px; }
+      .service-actions { padding-left:0; }
+      .price-download { align-items:flex-start; flex-direction:column; }
+      .calendar-day { min-height:54px; }
+      .date-strip { gap:4px; }
+      .date-choice { min-height:64px; border-radius:10px; }
+      .date-choice strong { font-size:15px; }
+      .new-time-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      .application-card-top { flex-direction:column; }
+      .schedule-editor-panel { position:relative; top:auto; }
+      .slot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); max-height:285px; }
+      .range-fields { grid-template-columns:1fr 1fr; }
+      .range-fields .btn { grid-column:1/-1; }
+    }
+    @media (max-width:390px) {
+      .app-shell { width:calc(100% - 72px); margin-left:64px; margin-right:8px; }
+      .sidebar { left:6px; width:50px; }
+      .sidebar.is-open { width:min(244px,calc(100vw - 72px)); }
+      .topbar-title h1 { font-size:20px; }
+      .stats-grid { grid-template-columns:1fr; }
+      .service-info h3 { font-size:13px; }
+      .calendar-grid { gap:3px; }
+      .calendar-day { min-height:47px; }
+      .day-number { width:25px; height:25px; font-size:11px; }
+      .calendar-day .day-total { display:none; }
+      .modal { padding:24px 18px; border-radius:22px; }
+      .form-grid { grid-template-columns:1fr; }
+      .field.full { grid-column:auto; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; }
+    }
+    @media print {
+      .no-print { display:none !important; }
+    }
+    /* DESIGN.md alignment: readable dashboard typography (primary text >= 16px) */
+    body { font-size:16px; line-height:1.55; }
+    .brand-home { color:inherit; text-decoration:none; cursor:pointer; }
+    .brand-home:focus-visible { outline:3px solid var(--yellow); outline-offset:4px; border-radius:14px; }
+    .brand-name { font-size:16px; }
+    .brand-sub { font-size:12px; }
+    .nav-item { font-size:16px; }
+    .sidebar-tip strong { font-size:16px; }
+    .sidebar-tip p { font-size:16px; }
+    .side-user strong { font-size:16px; }
+    .side-user span { font-size:14px; }
+    .topbar-title p { font-size:16px; line-height:1.45; }
+    .search-box input { font-size:16px; }
+    .section-sub { font-size:16px; line-height:1.5; }
+    .text-link { font-size:16px; }
+    .btn { font-size:16px; }
+    .input, .select, .textarea { font-size:16px; }
+    .field label { font-size:16px; }
+    .field-hint { font-size:14px; }
+    .welcome-role { font-size:14px; }
+    .welcome-copy { font-size:16px; }
+    .stat-card span { font-size:16px; }
+    .stat-card small { font-size:14px; }
+    .mini-appointment strong { font-size:16px; }
+    .mini-appointment small { font-size:14px; }
+    .applications-hero p:not(.eyebrow) { font-size:16px; line-height:1.5; }
+    .applications-hero-count span { font-size:14px; }
+    .application-card h3 { font-size:16px; }
+    .application-card p { font-size:16px; line-height:1.45; }
+    .application-card-meta { font-size:14px; }
+    .application-card-actions .btn { font-size:16px; }
+    .application-stat span { font-size:16px; }
+    .booking-step-head h3 { font-size:16px; }
+    .booking-step-head p { font-size:16px; line-height:1.45; }
+    .new-booking-select { font-size:16px; }
+    .date-choice span { font-size:14px; }
+    .date-choice strong { font-size:18px; }
+    .date-strip-head strong { font-size:16px; }
+    .new-time-group-title { font-size:14px; }
+    .new-time-choice { min-height:42px; font-size:16px; }
+    .client-phone-field span, .client-phone-field input { font-size:16px; }
+    .summary-row { font-size:16px; line-height:1.45; }
+    .summary-row strong { font-size:16px; }
+    .summary-total { font-size:16px; }
+    .new-booking-help { font-size:14px; }
+    .segmented button { font-size:16px; }
+    .service-info h3 { font-size:16px; line-height:1.35; }
+    .service-info p { font-size:16px; line-height:1.45; }
+    .service-meta { font-size:14px; }
+    .price-download strong { font-size:16px; }
+    .price-download p { font-size:16px; line-height:1.45; }
+    .calendar-head strong { font-size:16px; }
+    .calendar-nav #booking-today, .calendar-nav #schedule-today { font-size:16px; }
+    .weekday { font-size:13px; }
+    .day-number { font-size:16px; }
+    .day-summary strong { font-size:16px; }
+    .day-summary span { font-size:14px; }
+    .booking-item h3 { font-size:16px; line-height:1.35; }
+    .booking-item p { font-size:16px; line-height:1.45; }
+    .booking-item-actions .btn { font-size:16px; }
+    .empty-day strong { font-size:16px; }
+    .empty-day p { font-size:16px; line-height:1.45; }
+    .selection-note { font-size:16px; }
+    .schedule-actions .btn, .range-fields .btn { font-size:16px; }
+    .range-fields label, .range-fields input { font-size:16px; }
+    .slot-legend { font-size:14px; }
+    .slot { font-size:14px; }
+    .week-day { font-size:14px; }
+    .week-overview-row { font-size:14px; }
+    .modal-intro { font-size:16px; line-height:1.5; }
+    .image-upload { font-size:16px; }
+    .toast { font-size:16px; line-height:1.45; }
+    @media (max-width:980px) {
+      .nav-item { font-size:16px; }
+      .topbar-title p { font-size:16px; }
+    }
+    @media (max-width:700px) {
+      .topbar-title p { font-size:16px; }
+      .section-sub, .application-card p, .booking-item p, .new-booking-help { font-size:16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Навигация кабинета мастера">
+      <a class="brand brand-home" id="brand-home" href="#view-bookings" aria-label="Перейти на главную страницу кабинета — Записи"><span class="brand-mark" aria-hidden="true">BH</span><span class="brand-copy"><span class="brand-name">BEAUTY HUB</span><span class="brand-sub">Кабинет мастера</span></span></a>
+      <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Открыть меню" aria-expanded="false">☰</button>
+      <div class="side-label">Рабочее пространство</div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-view="bookings" title="Записи" aria-current="page"><span class="nav-ico">▦</span><span class="nav-text">Записи</span></button>
+        <button class="nav-item" data-view="applications" title="Заявки"><span class="nav-ico">✉</span><span class="nav-text">Заявки</span><span class="nav-count" id="pending-count">2</span></button>
+        <button class="nav-item" data-view="services" title="Услуги и прайс"><span class="nav-ico">✧</span><span class="nav-text">Услуги и прайс</span></button>
+        <button class="nav-item" data-view="schedule" title="Моё расписание"><span class="nav-ico">▣</span><span class="nav-text">Моё расписание</span></button>
+      </nav>
+      <div class="side-spacer"></div>
+      <div class="sidebar-tip"><strong>Ваш рабочий день</strong><p>Управляйте услугами, заявками и доступными часами в одном месте.</p></div>
+      <div class="side-user"><div class="side-avatar">ЕС</div><div><strong>Екатерина Смирнова</strong><span>Мастер Beauty Hub</span></div></div>
+      <a class="nav-item logout-link" href="index.html" title="Выйти на главную" aria-label="Выйти из кабинета на главную страницу Beauty Hub"><span class="nav-ico">↩</span><span class="nav-text">Выйти на главную</span></a>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title"><h1 id="page-title">Записи</h1><p id="page-subtitle">Календарь визитов и список клиентов на выбранный день</p></div>
+        <div class="topbar-actions no-print">
+          <label class="search-box"><span>⌕</span><input id="global-search" type="search" placeholder="Найти услугу или запись" aria-label="Поиск"></label>
+          <button class="icon-button" id="notifications" type="button" aria-label="Уведомления">♧</button>
+        </div>
+      </header>
+
+      <!-- APPLICATIONS VIEW -->
+      <section class="view" id="view-applications" hidden>
+        <div class="applications-hero">
+          <div>
+            <p class="eyebrow">Главная · рабочее пространство</p>
+            <h2>Здравствуйте, Екатерина!</h2>
+            <p>Проверьте новые заявки и управляйте записями. Нужно внести визит вручную? Создайте запись для клиента в несколько шагов.</p>
+          </div>
+          <div class="applications-hero-action">
+            <div class="applications-hero-count"><strong id="applications-pending-count">2</strong><span>новые заявки</span></div>
+            <button class="btn" type="button" data-open-client-booking>＋ Записать клиента</button>
+          </div>
+        </div>
+        <div class="heading-row">
+          <div><p class="eyebrow">Входящие запросы</p><h2 class="section-heading">Заявки клиентов</h2><p class="section-sub">Подтверждайте или отклоняйте запросы на запись.</p></div>
+          <div class="heading-actions"><button class="btn secondary" type="button" data-view-shortcut="bookings">Открыть календарь записей</button></div>
+        </div>
+        <div class="applications-layout">
+          <section class="panel applications-main">
+            <div class="application-list" id="application-list"></div>
+          </section>
+          <aside class="panel applications-aside">
+            <p class="eyebrow">Сегодня</p><h3 class="section-heading" style="font-size:20px">Ваш день</h3>
+            <div class="application-stat"><span>Всего записей сегодня</span><strong id="today-booking-count">3</strong></div>
+            <div class="application-stat"><span>Ожидают подтверждения</span><strong id="today-pending-count">1</strong></div>
+            <div class="application-stat"><span>Открыто часов для записи</span><strong id="today-open-hours">8 ч</strong></div>
+            <div class="quick-links" style="margin-top:16px">
+              <button class="quick-link" type="button" data-view-shortcut="schedule"><span>Настроить расписание</span><strong>↗</strong></button>
+              <button class="quick-link" type="button" data-view-shortcut="services"><span>Изменить прайс</span><strong>↗</strong></button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- CREATE CLIENT BOOKING VIEW -->
+      <section class="view" id="view-create-booking" hidden>
+        <div class="heading-row">
+          <div><p class="eyebrow">Новая запись</p><h2 class="section-heading">Записать клиента</h2><p class="section-sub">Выберите процедуру, дату и время, затем внесите контактные данные клиента.</p></div>
+          <div class="heading-actions"><button class="btn secondary" type="button" data-view-shortcut="applications">← К заявкам</button></div>
+        </div>
+        <div class="new-booking-layout">
+          <div class="new-booking-main">
+            <section class="panel booking-step">
+              <div class="booking-step-head"><span class="booking-step-number">01</span><div><h3>Выберите услугу</h3><p>Доступны только опубликованные услуги из вашего прайса.</p></div></div>
+              <select class="new-booking-select" id="create-service-select" aria-label="Услуга"></select>
+            </section>
+            <section class="panel booking-step">
+              <div class="booking-step-head"><span class="booking-step-number">02</span><div><h3>Выберите дату</h3><p>Укажите удобный день для визита.</p></div></div>
+              <div class="date-strip-head"><strong id="create-calendar-month">Ближайшие даты</strong><div class="date-strip-nav"><button type="button" id="create-date-prev" aria-label="Предыдущая неделя">‹</button><button type="button" id="create-date-next" aria-label="Следующая неделя">›</button></div></div>
+              <div class="date-strip" id="create-date-strip"></div>
+            </section>
+            <section class="panel booking-step">
+              <div class="booking-step-head"><span class="booking-step-number">03</span><div><h3>Выберите время</h3><p>Свободные интервалы с шагом 30 минут.</p></div></div>
+              <div class="new-time-groups" id="create-time-groups"></div>
+            </section>
+            <section class="panel booking-step">
+              <div class="booking-step-head"><span class="booking-step-number">04</span><div><h3>Данные клиента</h3><p>Укажите имя и номер телефона для связи.</p></div></div>
+              <div class="field"><label for="create-client-name">Имя и фамилия</label><input class="input" id="create-client-name" type="text" autocomplete="name" placeholder="Например, Анна Петрова" maxlength="80"></div>
+              <div class="field"><label for="create-client-phone">Номер телефона</label><div class="client-phone-field"><span>+7</span><input id="create-client-phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="900 123-45-67" aria-describedby="create-client-phone-hint"></div><small class="field-hint" id="create-client-phone-hint">Введите 10 цифр российского номера.</small></div>
+            </section>
+          </div>
+          <aside class="panel new-booking-side">
+            <p class="eyebrow">Детали визита</p><h3 class="new-booking-summary-title">Запись клиента</h3>
+            <div class="summary-row"><span>Мастер</span><strong>Екатерина Смирнова</strong></div>
+            <div class="summary-row"><span>Услуга</span><strong id="create-summary-service">Женская стрижка</strong></div>
+            <div class="summary-row"><span>Дата</span><strong id="create-summary-date">—</strong></div>
+            <div class="summary-row"><span>Время</span><strong id="create-summary-time">10:00</strong></div>
+            <div class="summary-row"><span>Длительность</span><strong id="create-summary-duration">60 минут</strong></div>
+            <div class="summary-total"><span>Стоимость</span><strong id="create-summary-total">3 500 ₽</strong></div>
+            <button class="btn" type="button" id="create-booking-submit">Добавить запись</button>
+            <p class="new-booking-help">После добавления визит появится в календаре «Записи» и будет отмечен как подтверждённый мастером.</p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- SERVICES VIEW -->
+      <section class="view" id="view-services" hidden>
+        <div class="heading-row">
+          <div><p class="eyebrow">Мои услуги</p><h2 class="section-heading">Услуги и прайс</h2><p class="section-sub">Публикуйте актуальные процедуры и редактируйте карточки услуг.</p></div>
+          <div class="heading-actions no-print"><button class="btn secondary" id="add-service" type="button">＋ Добавить услугу</button></div>
+        </div>
+        <div class="panel panel-pad">
+          <div class="service-toolbar no-print">
+            <div class="segmented" id="service-filters" aria-label="Фильтр услуг">
+              <button class="active" type="button" data-filter="all">Все <span id="count-all">0</span></button>
+              <button type="button" data-filter="active">Действующие <span id="count-active">0</span></button>
+              <button type="button" data-filter="hidden">Скрытые <span id="count-hidden">0</span></button>
+            </div>
+            <button class="btn" id="download-price" type="button">⇩ Скачать прайс PDF</button>
+          </div>
+          <div class="service-list" id="service-list"></div>
+          <div class="price-download no-print"><div><strong>Прайс-лист для ваших клиентов</strong><p>В PDF попадут опубликованные услуги, стоимость и длительность. Внизу документа будут адрес салона и дата создания.</p></div><button class="btn" id="download-price-bottom" type="button">Подготовить PDF ↗</button></div>
+        </div>
+      </section>
+
+      <!-- BOOKINGS VIEW -->
+      <section class="view" id="view-bookings">
+        <div class="heading-row"><div><p class="eyebrow">Календарь мастера</p><h2 class="section-heading">Записи</h2><p class="section-sub">Выберите день, чтобы посмотреть клиентов и подтвердить заявки.</p></div><div class="heading-actions no-print"><button class="btn" type="button" data-open-client-booking>＋ Записать клиента</button><span class="tag yellow" id="pending-summary">2 ожидают подтверждения</span></div></div>
+        <div class="bookings-layout">
+          <section class="panel calendar-panel">
+            <div class="calendar-head"><strong id="booking-month">Месяц 2026</strong><div class="calendar-nav"><button type="button" id="booking-prev" aria-label="Предыдущий месяц">‹</button><button type="button" id="booking-today">Сегодня</button><button type="button" id="booking-next" aria-label="Следующий месяц">›</button></div></div>
+            <div class="calendar-grid" id="booking-calendar"></div>
+            <div class="slot-legend"><span><i class="legend-dot"></i> Есть записи</span><span><i class="legend-dot" style="background:var(--yellow)"></i> Ожидают подтверждения</span></div>
+          </section>
+          <section class="panel day-panel">
+            <div class="heading-row"><div><p class="eyebrow">Выбранный день</p><h3 class="section-heading" id="selected-day-title" style="font-size:20px">Сегодня</h3></div><span class="tag" id="selected-day-count">0 записей</span></div>
+            <div class="booking-list" id="booking-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- SCHEDULE VIEW -->
+      <section class="view" id="view-schedule" hidden>
+        <div class="heading-row"><div><p class="eyebrow">Доступность для клиентов</p><h2 class="section-heading">Моё расписание</h2><p class="section-sub">Открывайте часы для записи по одному дню или сразу на неделю.</p></div><div class="heading-actions"><span class="tag" id="schedule-selected-label">Выбран один день</span></div></div>
+        <div class="schedule-layout">
+          <section class="panel schedule-calendar-panel">
+            <div class="calendar-head"><strong id="schedule-month">Месяц 2026</strong><div class="calendar-nav"><button id="schedule-prev" type="button" aria-label="Предыдущий месяц">‹</button><button id="schedule-today" type="button">Сегодня</button><button id="schedule-next" type="button" aria-label="Следующий месяц">›</button></div></div>
+            <div class="schedule-mode-row no-print"><div class="segmented" id="schedule-mode"><button type="button" class="active" data-mode="day">День</button><button type="button" data-mode="week">Неделя</button></div><span class="muted" style="font-size:10px">Нажмите на дату в календаре</span></div>
+            <div class="calendar-grid" id="schedule-calendar"></div>
+            <p class="selection-note" id="schedule-selection-note">Выберите день, чтобы настроить часы доступности.</p>
+            <div class="week-overview" id="week-overview" hidden></div>
+          </section>
+          <section class="panel schedule-editor-panel">
+            <p class="eyebrow">Часы для записи</p><h3 class="section-heading" id="editor-title" style="font-size:20px">Настройка дня</h3>
+            <p class="section-sub" id="editor-subtitle">Открывайте или закрывайте отдельные интервалы по 30 минут.</p>
+            <div class="schedule-actions no-print"><button class="btn" id="mark-working" type="button">Сделать рабочим</button><button class="btn secondary" id="mark-day-off" type="button">Выходной</button></div>
+            <div class="range-fields no-print"><div><label for="range-from">С</label><input id="range-from" type="time" value="10:00" step="1800"></div><div><label for="range-to">До</label><input id="range-to" type="time" value="18:00" step="1800"></div><button class="btn" id="apply-range" type="button">Открыть интервал</button></div>
+            <div class="slot-legend"><span><i class="legend-dot"></i> Открыто для записи</span><span><i class="legend-dot closed"></i> Закрыто</span></div>
+            <div class="slot-grid" id="slot-grid"></div>
+            <div class="schedule-actions no-print"><button class="btn secondary" id="close-all-slots" type="button">Закрыть все часы</button><button class="btn" id="save-schedule" type="button">Сохранить расписание</button></div>
+            <p class="field-hint" id="schedule-save-hint">Изменения сохраняются в демонстрационном интерфейсе.</p>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SERVICE EDITOR -->
+  <div class="modal-backdrop" id="service-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="service-modal-title">
+      <div class="modal-head"><div><p class="eyebrow">Карточка процедуры</p><h2 id="service-modal-title">Редактировать услугу</h2><p class="modal-intro">Изменения обновят информацию в вашем прайсе.</p></div><button class="modal-close" type="button" data-close-modal aria-label="Закрыть">×</button></div>
+      <form id="service-form">
+        <input type="hidden" id="service-id">
+        <div class="form-grid">
+          <div class="field"><label for="service-name">Название услуги</label><input class="input" id="service-name" required maxlength="80"></div>
+          <div class="field"><label for="service-category">Категория</label><select class="select" id="service-category"><option>Косметология</option><option>Ручной массаж</option><option>Маникюр и педикюр</option><option>Стрижки и укладки</option></select></div>
+          <div class="field"><label for="service-price-input">Цена, ₽</label><input class="input" id="service-price-input" type="number" min="0" step="50" required></div>
+          <div class="field"><label for="service-duration">Длительность, минут</label><input class="input" id="service-duration" type="number" min="15" step="15" required></div>
+          <div class="field full"><label for="service-description">Описание услуги</label><textarea class="textarea" id="service-description" maxlength="500"></textarea></div>
+          <div class="field full"><label for="service-equipment">Оборудование и материалы</label><textarea class="textarea" id="service-equipment" maxlength="400" placeholder="Укажите оборудование, аппараты и основные материалы"></textarea></div>
+          <div class="field full"><label>Фотографии примера услуги</label><label class="image-upload" for="service-images">＋ Добавить фотографии с устройства<input id="service-images" type="file" accept="image/*" multiple hidden></label><div class="image-previews" id="image-previews"></div><span class="field-hint">Фотографии доступны в этом демонстрационном сеансе. Для постоянного хранения нужен сервер.</span></div>
+        </div>
+        <div class="modal-actions"><button class="btn secondary" type="button" data-close-modal>Отмена</button><button class="btn" type="submit">Сохранить услугу</button></div>
+      </form>
+    </section>
+  </div>
+
+  <!-- BOOKING ACTION MODAL -->
+  <div class="modal-backdrop" id="booking-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="booking-modal-title" style="max-width:480px">
+      <div class="modal-head"><div><p class="eyebrow">Запись клиента</p><h2 id="booking-modal-title">Запись</h2><p class="modal-intro" id="booking-modal-copy"></p></div><button class="modal-close" type="button" data-close-modal aria-label="Закрыть">×</button></div>
+      <div class="modal-actions"><button class="btn secondary" type="button" data-close-modal>Закрыть</button><button class="btn" type="button" id="confirm-booking-action">Подтвердить запись</button></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+      const salonAddress = 'г. Ангарск, 17 микрорайон, 23';
+      const master = { name:'Екатерина Смирнова', role:'Стилист по волосам', phone:'+7 900 123-45-67', rating:'4,9' };
+      const services = [
+        {id:'svc-1',name:'Женская стрижка',category:'Стрижки и укладки',description:'Индивидуальная стрижка с учётом формы лица, структуры волос и пожеланий.',price:3500,duration:60,equipment:'Профессиональные ножницы, фен, брашинг, термозащита.',active:true,images:[]},
+        {id:'svc-2',name:'Укладка (брашинг)',category:'Стрижки и укладки',description:'Объёмная укладка с помощью брашинга и профессионального фена.',price:2500,duration:45,equipment:'Фен, брашинг, термозащита, стайлинг.',active:true,images:[]},
+        {id:'svc-3',name:'Вечерняя причёска',category:'Стрижки и укладки',description:'Стойкая вечерняя причёска для особого события.',price:5000,duration:90,equipment:'Плойка, утюжок, невидимки, профессиональный стайлинг.',active:true,images:[]},
+        {id:'svc-4',name:'Уход и восстановление волос',category:'Стрижки и укладки',description:'Уходовая процедура для мягкости, блеска и гладкости волос.',price:3200,duration:75,equipment:'Профессиональная уходовая косметика, термооборудование.',active:true,images:[]},
+        {id:'svc-5',name:'Массаж спины · 30 мин',category:'Ручной массаж',description:'Сеанс ручного массажа для снятия напряжения в мышцах спины.',price:1800,duration:30,equipment:'Массажный стол, масло, одноразовые простыни.',active:true,images:[]},
+        {id:'svc-6',name:'Дизайн ногтей',category:'Маникюр и педикюр',description:'Акцентный дизайн ногтей по согласованному референсу.',price:900,duration:45,equipment:'LED-лампа, кисти, гель-краски, декор.',active:false,images:[]}
+      ];
+      const $ = (s,root=document) => root.querySelector(s);
+      const $$ = (s,root=document) => Array.from(root.querySelectorAll(s));
+      const money = n => new Intl.NumberFormat('ru-RU').format(n)+' ₽';
+      const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const dayStart = d => new Date(d.getFullYear(),d.getMonth(),d.getDate());
+      const dateLong = d => new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long'}).format(d);
+      const dateTitle = d => new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'}).format(d);
+      const monthTitle = d => new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'}).format(d);
+      const weekDay = d => new Intl.DateTimeFormat('ru-RU',{weekday:'short'}).format(d).replace('.','');
+      const plusDays = (d,n) => {const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+      const today = dayStart(new Date());
+      const offsetDate = (offset,hour=10,minute=0) => {const d=plusDays(today,offset);d.setHours(hour,minute,0,0);return d;};
+      let activeFilter='all', editingImages=[], editingServiceId=null, activeBookingAction=null, toastTimer=null;
+      let bookingMonth=new Date(today.getFullYear(),today.getMonth(),1), selectedBookingDate=dayStart(today);
+      let scheduleMonth=new Date(today.getFullYear(),today.getMonth(),1), selectedScheduleDate=dayStart(today), scheduleMode='day', selectedWeekStart=null;
+      let createBookingDate=offsetDate(1,10,0), createBookingTime='10:00', createBookingWeekOffset=0, createBookingServiceId=(services.find(s=>s.active)||services[0]).id;
+      const timeSlots=Array.from({length:26},(_,i)=>{const total=8*60+i*30;return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`;});
+      const schedule={};
+      const makeSlots=(from='10:00',to='18:00')=>timeSlots.filter(t=>t>=from&&t<to);
+      const initSchedule=()=>{for(let i=0;i<35;i++){const d=plusDays(today,i-3),key=dateKey(d);const wd=d.getDay();schedule[key]={working:wd!==0&&wd!==6,slots:(wd!==0&&wd!==6)?makeSlots('10:00','18:00'):[]};}};
+      const bookings=[];
+      const addBooking=(offset,time,client,service,status='confirmed')=>bookings.push({id:`b-${bookings.length+1}`,date:offsetDate(offset,+time.slice(0,2),+time.slice(3)),time,client,service,status,phone:'+7 9XX XXX-XX-XX'});
+      addBooking(0,'10:00','Анна Петрова','Женская стрижка','confirmed');
+      addBooking(0,'12:30','Мария Иванова','Укладка (брашинг)','pending');
+      addBooking(0,'15:00','Ольга Соколова','Вечерняя причёска','confirmed');
+      addBooking(1,'11:00','Елена Кузнецова','Женская стрижка','pending');
+      addBooking(1,'14:30','Светлана Орлова','Уход и восстановление волос','confirmed');
+      addBooking(3,'10:30','Ирина Волкова','Укладка (брашинг)','confirmed');
+      addBooking(5,'16:00','Наталья Морозова','Вечерняя причёска','confirmed');
+      initSchedule();
+
+      const titles={applications:['Заявки','Входящие запросы клиентов и быстрые действия'],services:['Услуги и прайс','Редактируйте процедуры, скрывайте неактуальные позиции и готовьте прайс для клиентов'],bookings:['Записи','Календарь визитов и список клиентов на выбранный день'],schedule:['Моё расписание','Открывайте дни и интервалы по 30 минут для онлайн-записи'],'create-booking':['Записать клиента','Выберите услугу, дату и время, затем добавьте контактные данные клиента']};
+      function toast(message){const el=$('#toast');el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3200);}
+      function openView(name){if(!titles[name])return;$$('.view').forEach(v=>v.hidden=v.id!==`view-${name}`);const navView=name==='create-booking'?'bookings':name;$$('.nav-item[data-view]').forEach(b=>{const active=b.dataset.view===navView;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#page-title').textContent=titles[name][0];$('#page-subtitle').textContent=titles[name][1];if(name==='applications')renderApplications();if(name==='services')renderServices();if(name==='bookings')renderBookings();if(name==='schedule'){renderScheduleCalendar();renderScheduleEditor();}if(name==='create-booking')renderCreateBooking();if(window.matchMedia('(max-width: 980px)').matches)closeSidebar();window.scrollTo({top:0,behavior:'smooth'});}
+      function closeSidebar(){const el=$('#sidebar'),t=$('#sidebar-toggle');el.classList.remove('is-open');t.setAttribute('aria-expanded','false');}
+      $('#sidebar-toggle').addEventListener('click',()=>{const el=$('#sidebar'),t=$('#sidebar-toggle'),on=el.classList.toggle('is-open');t.setAttribute('aria-expanded',String(on));});
+      $('#brand-home').addEventListener('click',e=>{e.preventDefault();openView('bookings');});
+      $$('.nav-item[data-view]').forEach(b=>b.addEventListener('click',()=>openView(b.dataset.view)));
+      document.addEventListener('click',e=>{
+        const create=e.target.closest('[data-open-client-booking]');if(create){createBookingDate=offsetDate(1,10,0);createBookingTime='10:00';createBookingWeekOffset=0;$('#create-client-name').value='';$('#create-client-phone').value='';openView('create-booking');}
+        const shortcut=e.target.closest('[data-view-shortcut]');if(shortcut)openView(shortcut.dataset.viewShortcut);
+      });
+      $('#create-service-select').addEventListener('change',e=>{createBookingServiceId=e.target.value;updateCreateBookingSummary();});
+      $('#create-date-strip').addEventListener('click',e=>{const b=e.target.closest('[data-create-date]');if(!b)return;createBookingDate=new Date(b.dataset.createDate+'T12:00:00');renderCreateBooking();});
+      $('#create-date-prev').addEventListener('click',()=>{createBookingWeekOffset=Math.max(0,createBookingWeekOffset-1);renderCreateBooking();});
+      $('#create-date-next').addEventListener('click',()=>{createBookingWeekOffset+=1;renderCreateBooking();});
+      $('#create-time-groups').addEventListener('click',e=>{const b=e.target.closest('[data-create-time]');if(!b)return;createBookingTime=b.dataset.createTime;$$('.new-time-choice').forEach(x=>x.classList.toggle('selected',x.dataset.createTime===createBookingTime));updateCreateBookingSummary();});
+      $('#create-client-phone').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,10);});
+      $('#create-booking-submit').addEventListener('click',()=>{
+        const client=$('#create-client-name').value.trim(),digits=$('#create-client-phone').value.replace(/\D/g,'').slice(0,10),service=services.find(s=>s.id===createBookingServiceId);
+        if(!client){toast('Укажите имя клиента.');$('#create-client-name').focus();return;}
+        if(digits.length!==10){toast('Введите 10 цифр номера телефона после +7.');$('#create-client-phone').focus();return;}
+        if(!service){toast('Выберите услугу.');return;}
+        const [h,m]=createBookingTime.split(':');const date=new Date(createBookingDate);date.setHours(+h,+m,0,0);
+        bookings.push({id:`b-${Date.now()}`,date,time:createBookingTime,client,service:service.name,status:'confirmed',phone:'+7 '+digits.slice(0,3)+' '+digits.slice(3,6)+'-'+digits.slice(6,8)+'-'+digits.slice(8)});
+        selectedBookingDate=dayStart(date);bookingMonth=new Date(date.getFullYear(),date.getMonth(),1);renderBookings();renderApplications();openView('bookings');toast('Запись клиента добавлена в календарь.');
+      });
+
+      function renderApplications(){
+        const pending=bookings.filter(b=>b.status==='pending').sort((a,b)=>a.date-b.date);
+        $('#applications-pending-count').textContent=pending.length;
+        $('#today-pending-count').textContent=bookings.filter(b=>b.status==='pending'&&dateKey(b.date)===dateKey(today)).length;
+        $('#today-booking-count').textContent=bookings.filter(b=>dateKey(b.date)===dateKey(today)&&b.status!=='cancelled').length;
+        const todaySchedule=getScheduleDay(today);
+        $('#today-open-hours').textContent=todaySchedule.working?(todaySchedule.slots.length/2).toLocaleString('ru-RU')+' ч':'Выходной';
+        $('#application-list').innerHTML=pending.length?pending.map(b=>`<article class="application-card"><div class="application-card-top"><div><span class="tag yellow">Новая заявка</span><h3>${escapeHtml(b.client)}</h3><p>${escapeHtml(b.service)}</p></div><strong class="booking-time">${escapeHtml(b.time)}</strong></div><div class="application-card-meta"><span>▦ ${escapeHtml(dateTitle(b.date))}</span><span>☎ ${escapeHtml(b.phone)}</span></div><div class="application-card-actions"><button class="btn" type="button" data-confirm-booking="${b.id}">Подтвердить заявку</button><button class="btn secondary" type="button" data-decline-booking="${b.id}">Отклонить</button><button class="btn secondary" type="button" data-booking-details="${b.id}">Подробнее</button></div></article>`).join(''):'<div class="empty-day"><strong>Новых заявок пока нет</strong><p>Как только клиент отправит запрос, он появится здесь.</p><button class="btn" type="button" style="margin-top:12px" data-open-client-booking>＋ Записать клиента</button></div>';
+        updatePendingCount();
+      }
+      function renderCreateBooking(){
+        const available=services.filter(s=>s.active);
+        if(!available.some(s=>s.id===createBookingServiceId))createBookingServiceId=available[0]?.id||'';
+        $('#create-service-select').innerHTML=available.map(s=>`<option value="${s.id}">${escapeHtml(s.name)} · ${money(s.price)} · ${s.duration} мин</option>`).join('');
+        $('#create-service-select').value=createBookingServiceId;
+        const start=offsetDate(1+createBookingWeekOffset*7,12,0);
+        const dates=Array.from({length:7},(_,i)=>plusDays(start,i));
+        $('#create-calendar-month').textContent=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'}).format(dates[0]);
+        $('#create-date-strip').innerHTML=dates.map(d=>`<button type="button" class="date-choice ${dateKey(d)===dateKey(createBookingDate)?'selected':''}" data-create-date="${dateKey(d)}"><span>${weekDay(d)}</span><strong>${d.getDate()}</strong><small>${new Intl.DateTimeFormat('ru-RU',{month:'short'}).format(d).replace('.','')}</small></button>`).join('');
+        $('#create-date-prev').disabled=createBookingWeekOffset===0;
+        const groups=[['Утро',timeSlots.filter(t=>t>='09:00'&&t<'12:00')],['День',timeSlots.filter(t=>t>='12:00'&&t<'17:00')],['Вечер',timeSlots.filter(t=>t>='17:00')]];
+        $('#create-time-groups').innerHTML=groups.map(([label,slots])=>`<div><div class="new-time-group-title">${label}</div><div class="new-time-grid">${slots.map(t=>`<button type="button" class="new-time-choice ${createBookingTime===t?'selected':''}" data-create-time="${t}">${t}</button>`).join('')}</div></div>`).join('');
+        updateCreateBookingSummary();
+      }
+      function updateCreateBookingSummary(){
+        const service=services.find(s=>s.id===createBookingServiceId)||services.find(s=>s.active)||services[0];
+        if(!service)return;
+        $('#create-summary-service').textContent=service.name;
+        $('#create-summary-date').textContent=dateTitle(createBookingDate);
+        $('#create-summary-time').textContent=createBookingTime;
+        $('#create-summary-duration').textContent=service.duration+' минут';
+        $('#create-summary-total').textContent=money(service.price);
+      }
+
+      function renderServices(){
+        const filtered=services.filter(s=>activeFilter==='all'||(activeFilter==='active'?s.active:!s.active));
+        $('#service-list').innerHTML=filtered.length?filtered.map(s=>`<article class="service-row ${s.active?'':'is-hidden'}"><div class="service-row-main"><span class="service-symbol">${s.active?'✧':'◌'}</span><div class="service-info"><h3>${escapeHtml(s.name)}</h3><p>${escapeHtml(s.description)}</p><div class="service-meta"><span>${escapeHtml(s.category)}</span><span>${s.duration} мин</span><span>${s.active?'Опубликована':'Скрыта'}</span></div>${s.images.length?`<div class="service-image-strip">${s.images.map(src=>`<img class="service-thumb" src="${src}" alt="Пример услуги">`).join('')}</div>`:''}</div></div><div><div class="service-price">${money(s.price)}</div><div class="service-actions no-print"><button class="icon-action" type="button" data-edit-service="${s.id}" title="Редактировать" aria-label="Редактировать">✎</button><button class="icon-action" type="button" data-toggle-service="${s.id}" title="${s.active?'Скрыть':'Опубликовать'}" aria-label="${s.active?'Скрыть':'Опубликовать'}">${s.active?'◉':'○'}</button><button class="icon-action" type="button" data-delete-service="${s.id}" title="Удалить" aria-label="Удалить">×</button></div></div></article>`).join(''):'<div class="empty">В этом списке пока нет услуг.</div>';
+        $('#count-all').textContent=services.length;$('#count-active').textContent=services.filter(s=>s.active).length;$('#count-hidden').textContent=services.filter(s=>!s.active).length;
+        $$('#service-filters button').forEach(b=>b.classList.toggle('active',b.dataset.filter===activeFilter));
+      }
+      function openServiceEditor(id=null){editingServiceId=id;const s=id?services.find(x=>x.id===id):null;$('#service-modal-title').textContent=s?'Редактировать услугу':'Новая услуга';$('#service-id').value=s?.id||'';$('#service-name').value=s?.name||'';$('#service-category').value=s?.category||'Стрижки и укладки';$('#service-price-input').value=s?.price??'';$('#service-duration').value=s?.duration??60;$('#service-description').value=s?.description||'';$('#service-equipment').value=s?.equipment||'';editingImages=s?[...s.images]:[];renderImagePreviews();$('#service-modal').hidden=false;$('#service-name').focus();}
+      function renderImagePreviews(){ $('#image-previews').innerHTML=editingImages.map(src=>`<img src="${src}" alt="Пример услуги">`).join(''); }
+      function closeModal(){ $$('.modal-backdrop').forEach(m=>m.hidden=true);activeBookingAction=null;$('#confirm-booking-action').hidden=false; }
+      $$('[data-close-modal]').forEach(b=>b.addEventListener('click',closeModal));
+      $$('.modal-backdrop').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal();}));
+      $('#service-images').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);files.forEach(file=>{if(!file.type.startsWith('image/'))return;const reader=new FileReader();reader.onload=()=>{editingImages.push(reader.result);renderImagePreviews();};reader.readAsDataURL(file);});e.target.value='';});
+      $('#service-form').addEventListener('submit',e=>{e.preventDefault();const payload={name:$('#service-name').value.trim(),category:$('#service-category').value,price:Number($('#service-price-input').value),duration:Number($('#service-duration').value),description:$('#service-description').value.trim(),equipment:$('#service-equipment').value.trim(),images:[...editingImages]};if(!payload.name||!Number.isFinite(payload.price)||payload.price<0||!Number.isFinite(payload.duration)||payload.duration<15){toast('Проверьте название, цену и длительность услуги.');return;}if(editingServiceId){Object.assign(services.find(s=>s.id===editingServiceId),payload);}else{services.push({id:`svc-${Date.now()}`,...payload,active:true});}closeModal();renderServices();toast('Услуга сохранена в демонстрационном интерфейсе.');});
+      $('#add-service').addEventListener('click',()=>openServiceEditor());
+      $('#service-filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;activeFilter=b.dataset.filter;renderServices();});
+      $('#service-list').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-service]');const toggle=e.target.closest('[data-toggle-service]');const del=e.target.closest('[data-delete-service]');if(edit)openServiceEditor(edit.dataset.editService);if(toggle){const s=services.find(x=>x.id===toggle.dataset.toggleService);s.active=!s.active;renderServices();toast(s.active?'Услуга опубликована.':'Услуга скрыта.');}if(del){const s=services.find(x=>x.id===del.dataset.deleteService);if(!s)return;if(confirm(`Удалить услугу «${s.name}»? Это действие нельзя отменить.`)){services.splice(services.indexOf(s),1);renderServices();toast('Услуга удалена.');}}});
+
+      function generatePriceDocument(){
+        const active=services.filter(s=>s.active);
+        if(!active.length){toast('Нет опубликованных услуг для прайса.');return;}
+        const groups=[...new Set(active.map(s=>s.category))];
+        const rows=groups.map(category=>`<section class="group"><div class="group-heading"><span></span><h2>${escapeHtml(category)}</h2><span></span></div>${active.filter(s=>s.category===category).map(s=>`<article class="item"><div class="item-icon">✧</div><div class="item-copy"><h3>${escapeHtml(s.name)}</h3><p>${escapeHtml(s.description)}</p><small>${s.duration} минут${s.equipment?` · ${escapeHtml(s.equipment)}`:''}</small></div><strong class="price">${money(s.price)}</strong></article>`).join('')}</section>`).join('');
+        const created=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'}).format(new Date());
+        const doc=`<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прайс — ${escapeHtml(master.name)} · Beauty Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple-50:#f8eef9;--purple-100:#f0d7f3;--purple-200:#e5b0ec;--purple-300:#d27cdd;--purple-400:#c437dc;--purple-500:#a728b8;--purple-600:#90249f;--purple-700:#741d82;--purple-800:#51145c;--purple-900:#2b0b31;--yellow:#fff13f;--ink:#1a1a1a;--muted:#737373;--line:#ece9ed;--soft:#f7f6f7;--white:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;color:var(--ink);font-family:'Manrope',Arial,sans-serif;font-size:12px;line-height:1.55}
+body{background:#fff}
+.sheet{position:relative;isolation:isolate;overflow:hidden;width:210mm;min-height:297mm;margin:20px auto;padding:18mm 19mm 17mm;background:radial-gradient(ellipse at 0% 0%,rgba(229,176,236,.20),transparent 35%),radial-gradient(ellipse at 100% 100%,rgba(240,215,243,.55),transparent 38%),var(--white);border:1px solid var(--purple-100);box-shadow:0 18px 48px rgba(48,15,54,.08);}
+.page-ornament{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.price-content{position:relative;z-index:1}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:0 2mm 15px;border-bottom:1px solid var(--purple-100)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.mark{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border:1px solid var(--purple-200);border-radius:15px;background:var(--purple-800);color:var(--white);font-size:17px;font-weight:800;letter-spacing:-.08em}
+.brand strong{display:block;color:var(--purple-900);font-size:13px;font-weight:800;letter-spacing:.12em;line-height:1.15}
+.brand small{display:block;margin-top:5px;color:var(--muted);font-size:9px}
+.date{color:var(--muted);font-size:10px;text-align:right;line-height:1.55}
+.date strong{color:var(--ink);font-size:11px;font-weight:800}
+.hero{position:relative;margin:20px 0 23px;padding:24px 18px 21px;border:1px solid var(--purple-100);border-radius:22px;background:linear-gradient(125deg,rgba(248,238,249,.96),rgba(255,255,255,.96));text-align:center}
+.hero::after{content:'✦';position:absolute;top:10px;right:17px;color:var(--purple-300);font-size:22px;opacity:.72}
+.eyebrow{color:var(--purple-600);font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+.hero h1{margin:8px 0 3px;color:var(--purple-800);font-size:46px;line-height:1;letter-spacing:-.055em;font-weight:800}
+.hero h2{margin:0;color:var(--ink);font-size:16px;line-height:1.35;font-weight:700}
+.hero p{margin:9px 0 0;color:var(--muted);font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+.hero-rule{width:58px;height:2px;margin:15px auto 0;background:var(--yellow)}
+.group{margin:0 0 18px;break-inside:avoid;page-break-inside:avoid}
+.group-heading{display:flex;align-items:center;gap:9px;margin:0 0 9px}
+.group-heading span{width:20px;height:2px;background:var(--yellow)}
+.group-heading span:last-child{flex:1;background:var(--purple-100)}
+.group h2{margin:0;color:var(--purple-700);font-size:12px;font-weight:800;letter-spacing:-.02em}
+.item{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;margin:0 0 8px;padding:11px 13px;border:1px solid var(--line);border-radius:15px;background:rgba(255,255,255,.94);box-shadow:0 5px 16px rgba(48,15,54,.035);break-inside:avoid;page-break-inside:avoid}
+.item-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--purple-50);color:var(--purple-700);font-size:17px}
+.item h3{margin:0;color:var(--ink);font-size:11px;line-height:1.35;font-weight:800}
+.item p{margin:3px 0;color:var(--muted);font-size:9px;line-height:1.45}
+.item small{color:var(--muted);font-size:8px;line-height:1.35}
+.price{white-space:nowrap;color:var(--purple-600);font-size:13px;font-weight:800}
+.footer{display:flex;justify-content:space-between;align-items:end;gap:14px;margin-top:22px;padding:14px 2mm 0;border-top:1px solid var(--purple-100);color:var(--muted);font-size:9px}
+.footer strong{display:block;margin-bottom:3px;color:var(--purple-900);font-size:10px;font-weight:800}
+.footer-date{text-align:right;white-space:nowrap}
+.footer-date strong{color:var(--ink)}
+.footer-note{margin-top:8px;color:var(--purple-600);font-size:8px;letter-spacing:.08em;text-transform:uppercase}
+@page{size:A4;margin:0}
+@media screen{body{padding:18px 0;background:var(--soft)}.sheet{border-radius:3px}}
+@media print{html,body{width:210mm;height:297mm;max-height:297mm;overflow:hidden;padding:0!important;margin:0!important;background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet{width:210mm;height:297mm;min-height:0;max-height:297mm;margin:0;border:0;box-shadow:none;overflow:hidden;break-after:avoid;page-break-after:avoid}.item,.group{break-inside:avoid;page-break-inside:avoid}}
+</style>
+</head>
+<body>
+<main class="sheet">
+<svg class="page-ornament" viewBox="0 0 210 297" preserveAspectRatio="none" aria-hidden="true">
+  <g fill="none" stroke="#741d82" stroke-width=".42" opacity=".28">
+    <path d="M12 17H84 M126 17H198V280H126 M84 280H12V17"/>
+    <path d="M15 20H80 M130 20H195V277H130 M80 277H15V20" opacity=".42"/>
+    <path d="M14 34C25 29 31 22 36 15 M174 282C183 275 190 265 196 252" opacity=".25"/>
+  </g>
+  <g fill="#51145c" opacity=".48">
+    <path d="M105 9C107 13 109 14.5 114 17C109 19.5 107 21 105 25C103 21 101 19.5 96 17C101 14.5 103 13 105 9Z"/>
+    <path d="M12 142C13.5 146 14.5 147 18 148C14.5 149 13.5 150 12 154C10.5 150 9.5 149 6 148C9.5 147 10.5 146 12 142Z"/>
+    <path d="M198 142C199.5 146 200.5 147 204 148C200.5 149 199.5 150 198 154C196.5 150 195.5 149 192 148C195.5 147 196.5 146 198 142Z"/>
+    <path d="M105 273C107 277 109 278.5 114 280C109 281.5 107 283 105 287C103 283 101 281.5 96 280C101 278.5 103 277 105 273Z"/>
+  </g>
+  <g fill="#fff13f" opacity=".95">
+    <circle cx="25" cy="42" r="1.05"/><circle cx="185" cy="38" r="1.15"/><circle cx="25" cy="255" r=".9"/><circle cx="184" cy="251" r="1.1"/>
+  </g>
+</svg>
+<div class="price-content">
+  <header class="top">
+    <div class="brand"><div class="mark">BH</div><div><strong>BEAUTY HUB</strong><small>Салон красоты · Ангарск</small></div></div>
+    <div class="date">Прайс мастера<br><strong>${escapeHtml(master.name)}</strong></div>
+  </header>
+  <section class="hero"><div class="eyebrow">Профессиональный уход и стиль</div><h1>ПРАЙС</h1><h2>Услуги мастера ${escapeHtml(master.name)}</h2><p>Внимание к деталям · индивидуальный подход · качество</p><div class="hero-rule"></div></section>
+  ${rows}
+  <footer class="footer"><div><strong>Beauty Hub</strong>${escapeHtml(salonAddress)}<div class="footer-note">Красота начинается с заботы о себе</div></div><div class="footer-date">Документ создан<br><strong>${created}</strong></div></footer>
+</div>
+</main>
+<script>window.addEventListener('load',()=>setTimeout(()=>{window.focus();window.print();},450));<\/script>
+</body></html>`;
+        const w=window.open('','_blank');
+        if(!w){toast('Разрешите всплывающие окна для подготовки прайса.');return;}
+        w.document.open();w.document.write(doc);w.document.close();
+      }
+      $('#download-price').addEventListener('click',generatePriceDocument);$('#download-price-bottom').addEventListener('click',generatePriceDocument);
+
+      // Booking calendar and day list
+      function renderBookings(){
+        $('#booking-month').textContent=monthTitle(bookingMonth);const first=new Date(bookingMonth.getFullYear(),bookingMonth.getMonth(),1);const start=new Date(first);start.setDate(first.getDate()-((first.getDay()+6)%7));const days=Array.from({length:42},(_,i)=>plusDays(start,i));
+        const head=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="weekday">${x}</div>`).join('');
+        const cells=days.map(d=>{const key=dateKey(d),list=bookings.filter(b=>dateKey(b.date)===key);const outside=d.getMonth()!==bookingMonth.getMonth();return `<button class="calendar-day ${outside?'outside':''} ${dateKey(d)===dateKey(selectedBookingDate)?'selected':''} ${dateKey(d)===dateKey(today)?'today':''}" type="button" data-book-day="${key}"><span class="day-number">${d.getDate()}</span><span class="day-dots">${list.slice(0,3).map(b=>`<i class="${b.status==='pending'?'pending':''}"></i>`).join('')}</span><span class="day-total">${list.length?list.length+' зап.':''}</span></button>`;}).join('');
+        $('#booking-calendar').innerHTML=head+cells;renderDayBookings();updatePendingCount();
+      }
+      function updatePendingCount(){const count=bookings.filter(b=>b.status==='pending').length;$('#pending-count').textContent=count;$('#pending-summary').textContent=count+' ожидают подтверждения';if($('#applications-pending-count'))$('#applications-pending-count').textContent=count;}
+      function renderDayBookings(){const key=dateKey(selectedBookingDate),list=bookings.filter(b=>dateKey(b.date)===key).sort((a,b)=>a.time.localeCompare(b.time));$('#selected-day-title').textContent=dateTitle(selectedBookingDate);$('#selected-day-count').textContent=list.length+' записей';$('#booking-list').innerHTML=list.length?list.map(b=>`<article class="booking-item"><div class="booking-item-top"><span class="booking-time">${b.time}</span><span class="tag ${b.status==='pending'?'yellow':b.status==='confirmed'?'green':'hidden-tag'}">${b.status==='pending'?'Ожидает':b.status==='confirmed'?'Подтверждена':'Отменена'}</span></div><h3>${escapeHtml(b.client)}</h3><p>${escapeHtml(b.service)} · ${b.phone}</p>${b.status==='pending'?`<div class="booking-item-actions"><button class="btn" data-confirm-booking="${b.id}">Подтвердить</button><button class="btn secondary" data-decline-booking="${b.id}">Отклонить</button></div>`:`<div class="booking-item-actions"><button class="btn secondary" data-booking-details="${b.id}">Детали записи</button></div>`}</article>`).join(''):'<div class="empty-day"><strong>На этот день записей нет</strong><p>Выберите другую дату в календаре.</p></div>';
+      }
+      $('#booking-calendar').addEventListener('click',e=>{const b=e.target.closest('[data-book-day]');if(!b)return;selectedBookingDate=new Date(b.dataset.bookDay+'T12:00:00');if(selectedBookingDate.getMonth()!==bookingMonth.getMonth())bookingMonth=new Date(selectedBookingDate.getFullYear(),selectedBookingDate.getMonth(),1);renderBookings();});
+      $('#booking-prev').addEventListener('click',()=>{bookingMonth=new Date(bookingMonth.getFullYear(),bookingMonth.getMonth()-1,1);renderBookings();});
+      $('#booking-next').addEventListener('click',()=>{bookingMonth=new Date(bookingMonth.getFullYear(),bookingMonth.getMonth()+1,1);renderBookings();});
+      $('#booking-today').addEventListener('click',()=>{bookingMonth=new Date(today.getFullYear(),today.getMonth(),1);selectedBookingDate=dayStart(today);renderBookings();});
+      function bookingModal(title,copy,action){$('#booking-modal-title').textContent=title;$('#booking-modal-copy').textContent=copy;activeBookingAction=action;$('#confirm-booking-action').hidden=!action;$('#booking-modal').hidden=false;}
+      function handleBookingActions(e){const confirmBtn=e.target.closest('[data-confirm-booking]'),decline=e.target.closest('[data-decline-booking]'),details=e.target.closest('[data-booking-details]');if(confirmBtn){const b=bookings.find(x=>x.id===confirmBtn.dataset.confirmBooking);if(!b)return;bookingModal('Подтвердить запись',`${b.client} · ${b.service} · ${dateLong(b.date)} в ${b.time}.`,()=>{b.status='confirmed';renderBookings();renderApplications();toast('Запись подтверждена.');});$('#confirm-booking-action').textContent='Подтвердить';}if(decline){const b=bookings.find(x=>x.id===decline.dataset.declineBooking);if(!b)return;bookingModal('Отклонить заявку',`Заявка клиента ${b.client} будет отмечена как отменённая.`,()=>{b.status='cancelled';renderBookings();renderApplications();toast('Заявка отклонена.');});$('#confirm-booking-action').textContent='Отклонить заявку';}if(details){const b=bookings.find(x=>x.id===details.dataset.bookingDetails);if(!b)return;bookingModal('Детали записи',`${b.client} · ${b.service} · ${dateLong(b.date)} в ${b.time}. Контакт: ${b.phone}`,null);$('#confirm-booking-action').hidden=true;}}
+      $('#booking-list').addEventListener('click',handleBookingActions);
+      $('#application-list').addEventListener('click',handleBookingActions);
+      $('#confirm-booking-action').addEventListener('click',()=>{const fn=activeBookingAction;closeModal();$('#confirm-booking-action').hidden=false;if(fn)fn();});
+
+      // Schedule calendar and availability editor
+      const startOfWeek=d=>{const x=dayStart(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x;};
+      function getScheduleDay(d){const k=dateKey(d);if(!schedule[k])schedule[k]={working:false,slots:[]};return schedule[k];}
+      function renderScheduleCalendar(){
+        $('#schedule-month').textContent=monthTitle(scheduleMonth);const first=new Date(scheduleMonth.getFullYear(),scheduleMonth.getMonth(),1);const start=new Date(first);start.setDate(first.getDate()-((first.getDay()+6)%7));const days=Array.from({length:42},(_,i)=>plusDays(start,i));
+        const head=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="weekday">${x}</div>`).join('');
+        const selectedStart=scheduleMode==='week'?dateKey(startOfWeek(selectedScheduleDate)):dateKey(selectedScheduleDate);
+        const cells=days.map(d=>{const s=getScheduleDay(d),key=dateKey(d),inWeek=scheduleMode==='week'&&startOfWeek(d).getTime()===startOfWeek(selectedScheduleDate).getTime();return `<button type="button" class="calendar-day schedule-day ${s.working?'is-work':'is-off'} ${key===dateKey(selectedScheduleDate)||inWeek?'selected':''} ${d.getMonth()!==scheduleMonth.getMonth()?'outside':''} ${key===dateKey(today)?'today':''}" data-schedule-day="${key}"><span class="day-number">${d.getDate()}</span><span class="day-total">${s.working?'Рабочий':'Выходной'}</span></button>`;}).join('');
+        $('#schedule-calendar').innerHTML=head+cells;
+        $('#schedule-selected-label').textContent=scheduleMode==='day'?'Выбран один день':'Выбрана неделя';
+        $('#schedule-selection-note').textContent=scheduleMode==='day'?`Выбран день: ${dateLong(selectedScheduleDate)}.`:`Выбрана неделя: ${dateLong(startOfWeek(selectedScheduleDate))} — ${dateLong(plusDays(startOfWeek(selectedScheduleDate),6))}.`;
+        renderWeekOverview();
+      }
+      function renderWeekOverview(){if(scheduleMode!=='week'){$('#week-overview').hidden=true;return;}const start=startOfWeek(selectedScheduleDate);$('#week-overview').hidden=false;$('#week-overview').innerHTML=Array.from({length:7},(_,i)=>{const d=plusDays(start,i),s=getScheduleDay(d);return `<div class="week-overview-row"><span>${weekDay(d)} · ${d.getDate()} ${new Intl.DateTimeFormat('ru-RU',{month:'short'}).format(d).replace('.','')}</span><strong>${s.working?`${s.slots.length} интервалов открыто`:'Выходной'}</strong></div>`;}).join('');}
+      function targetDates(){if(scheduleMode==='day')return [dayStart(selectedScheduleDate)];const start=startOfWeek(selectedScheduleDate);return Array.from({length:7},(_,i)=>plusDays(start,i));}
+      function renderScheduleEditor(){const dates=targetDates(),date=dates[0],state=getScheduleDay(date);$('#editor-title').textContent=scheduleMode==='day'?dateTitle(date):'Настройка недели';$('#editor-subtitle').textContent=scheduleMode==='day'?'Переключайте 30-минутные интервалы или задайте время начала и окончания.':'Настройка будет применена сразу ко всем семи дням выбранной недели.';const first=state.slots[0]||'10:00',last=state.slots.length?(()=>{const i=timeSlots.indexOf(state.slots[state.slots.length-1]);return timeSlots[i+1]||'21:00';})():'18:00';$('#range-from').value=first;$('#range-to').value=last;$('#slot-grid').innerHTML=timeSlots.map(t=>`<button type="button" class="slot ${state.slots.includes(t)?'open':''}" data-slot="${t}" aria-pressed="${state.slots.includes(t)}">${t}</button>`).join('');$('#mark-working').textContent=scheduleMode==='day'?'Сделать рабочим':'Сделать всю неделю рабочей';$('#mark-day-off').textContent=scheduleMode==='day'?'Выходной':'Сделать всю неделю выходной';}
+      function refreshSchedule(){renderScheduleCalendar();renderScheduleEditor();}
+      $('#schedule-calendar').addEventListener('click',e=>{const b=e.target.closest('[data-schedule-day]');if(!b)return;selectedScheduleDate=new Date(b.dataset.scheduleDay+'T12:00:00');if(selectedScheduleDate.getMonth()!==scheduleMonth.getMonth())scheduleMonth=new Date(selectedScheduleDate.getFullYear(),selectedScheduleDate.getMonth(),1);refreshSchedule();});
+      $('#schedule-prev').addEventListener('click',()=>{scheduleMonth=new Date(scheduleMonth.getFullYear(),scheduleMonth.getMonth()-1,1);refreshSchedule();});
+      $('#schedule-next').addEventListener('click',()=>{scheduleMonth=new Date(scheduleMonth.getFullYear(),scheduleMonth.getMonth()+1,1);refreshSchedule();});
+      $('#schedule-today').addEventListener('click',()=>{scheduleMonth=new Date(today.getFullYear(),today.getMonth(),1);selectedScheduleDate=dayStart(today);refreshSchedule();});
+      $('#schedule-mode').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;scheduleMode=b.dataset.mode;$$('#schedule-mode button').forEach(x=>x.classList.toggle('active',x===b));refreshSchedule();});
+      function setTargets(working,slots){targetDates().forEach(d=>{const s=getScheduleDay(d);s.working=working;s.slots=working?[...slots]:[];});refreshSchedule();}
+      $('#mark-working').addEventListener('click',()=>{const from=$('#range-from').value||'10:00',to=$('#range-to').value||'18:00';if(to<=from){toast('Время окончания должно быть позже начала.');return;}setTargets(true,timeSlots.filter(t=>t>=from&&t<to));toast(scheduleMode==='day'?'День открыт для записи.':'Выбранная неделя открыта для записи.');});
+      $('#mark-day-off').addEventListener('click',()=>{setTargets(false,[]);toast(scheduleMode==='day'?'День отмечен выходным.':'Вся неделя отмечена выходной.');});
+      $('#apply-range').addEventListener('click',()=>{const from=$('#range-from').value,to=$('#range-to').value;if(!from||!to||to<=from){toast('Укажите корректный промежуток времени.');return;}const slots=timeSlots.filter(t=>t>=from&&t<to);targetDates().forEach(d=>{const s=getScheduleDay(d);s.working=true;s.slots=[...new Set([...s.slots,...slots])].sort();});refreshSchedule();toast(`Открыт интервал ${from}–${to}.`);});
+      $('#slot-grid').addEventListener('click',e=>{const b=e.target.closest('[data-slot]');if(!b)return;const slot=b.dataset.slot;targetDates().forEach(d=>{const s=getScheduleDay(d);s.working=true;if(s.slots.includes(slot))s.slots=s.slots.filter(t=>t!==slot);else s.slots.push(slot);s.slots.sort();});refreshSchedule();});
+      $('#close-all-slots').addEventListener('click',()=>{setTargets(false,[]);toast('Все выбранные часы закрыты для записи.');});
+      $('#save-schedule').addEventListener('click',()=>{toast('Расписание сохранено в демонстрационном интерфейсе.');$('#schedule-save-hint').textContent='Последнее сохранение: '+new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'}).format(new Date());});
+
+      // Search helper and initial state
+      $('#global-search').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=e.target.value.trim().toLowerCase();if(!q)return;const service=services.find(s=>s.name.toLowerCase().includes(q)||s.category.toLowerCase().includes(q));if(service){activeFilter='all';openView('services');toast('Найдена услуга: '+service.name);return;}const b=bookings.find(x=>x.client.toLowerCase().includes(q)||x.service.toLowerCase().includes(q));if(b){selectedBookingDate=dayStart(b.date);bookingMonth=new Date(b.date.getFullYear(),b.date.getMonth(),1);openView('bookings');renderBookings();toast('Найдена запись клиента: '+b.client);}else toast('Ничего не найдено.');});
+      $('#notifications').addEventListener('click',()=>toast(`${bookings.filter(b=>b.status==='pending').length} заявок ожидают подтверждения.`));
+      renderApplications();renderServices();renderBookings();renderScheduleCalendar();renderScheduleEditor();renderCreateBooking();
+    })();
+  </script>
+</body>
+</html>

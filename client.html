@@ -666,7 +666,8 @@
   <script>
     (() => {
       'use strict';
-      // API — единая точка входа для защищённых запросов личного кабинета клиента.\n      const API='/api/auth';
+      // API — единая точка входа для защищённых запросов личного кабинета клиента.
+      const API='/api/auth';
       const $=(selector,root=document)=>root.querySelector(selector);
       const $$=(selector,root=document)=>Array.from(root.querySelectorAll(selector));
       const money=n=>new Intl.NumberFormat('ru-RU').format(Number(n)||0)+' ₽';

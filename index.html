@@ -701,7 +701,7 @@
 
       function normalizePhone(value) {
         const raw = String(value || "").trim();
-        const digits = raw.replace(/\\D/g, "");
+        const digits = raw.replace(/\D/g, "");
         if (raw.startsWith("+") && digits.length >= 8 && digits.length <= 15) return "+" + digits;
         if (digits.length === 11 && digits.startsWith("8")) return "+7" + digits.slice(1);
         if (digits.length === 11 && digits.startsWith("7")) return "+" + digits;
@@ -819,7 +819,7 @@
 
       document.getElementById("auth-verify-code").addEventListener("click", async () => {
         const code = codeInput.value.trim();
-        if (!activePhone || !challengeId || !/^\\d{6}$/.test(code)) return showStatus("Введите шестизначный код из Telegram.", true);
+        if (!activePhone || !challengeId || !/^\d{6}$/.test(code)) return showStatus("Введите шестизначный код из Telegram.", true);
         try {
           await request("/login/verify", { phone: activePhone, provider: "telegram", challenge_id: challengeId, code });
           challengeId = null;

@@ -236,7 +236,21 @@
     .calendar-head strong { font-size:12px; }
     .calendar-arrows { display:flex; gap:6px; }
     .calendar-arrows button { width:29px; height:29px; border:1px solid var(--purple-100); border-radius:50%; background:var(--white); color:var(--purple-700); }
-    .date-strip { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin-bottom:18px; }
+    .date-strip { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin-bottom:10px; }
+    .date-weekday { padding:5px 0; color:var(--muted); text-align:center; font-size:10px; font-weight:800; }
+    .date-legend { display:flex; flex-wrap:wrap; gap:12px; margin:0 0 15px; color:var(--muted); font-size:10px; }
+    .date-legend span { display:inline-flex; align-items:center; gap:5px; }
+    .date-legend i { width:8px; height:8px; border-radius:50%; background:#26a269; }
+    .date-choice { min-height:56px; padding:4px 1px; border-radius:9px; }
+    .date-choice.has-slots { border-color:#a8dfc0; background:#effaf3; }
+    .date-choice.has-slots small { color:#18834f; }
+    .date-choice.no-slots { color:#b6afb8; background:#faf9fb; border-color:#eee9ef; }
+    .date-choice:disabled { cursor:not-allowed; opacity:.72; }
+    .date-choice.outside { opacity:.48; }
+    .date-choice.selected { opacity:1; }
+    .date-choice.selected.has-slots { border-color:var(--purple-700); background:var(--purple-700); color:#fff; }
+    .date-choice.selected.has-slots small,.date-choice.selected.has-slots span { color:#f4dff8; }
+    .date-choice.selected.no-slots { border-color:var(--purple-500); background:var(--purple-50); color:var(--purple-800); }
     .date-choice { min-height:66px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:1px solid var(--purple-100); border-radius:11px; background:var(--white); color:var(--ink); }
     .date-choice span { color:var(--muted); font-size:9px; }
     .date-choice strong { font-size:15px; }
@@ -626,7 +640,7 @@
             <section class="panel booking-step">
               <div class="step-title"><span class="step-number">03</span><div><h3>Выберите дату и время</h3><p>Показываем доступные интервалы для записи.</p></div></div>
               <div class="calendar-head"><strong id="calendar-month">Ближайшие даты</strong><div class="calendar-arrows"><button type="button" id="dates-prev" aria-label="Предыдущие даты">‹</button><button type="button" id="dates-next" aria-label="Следующие даты">›</button></div></div>
-              <div class="date-strip" id="date-strip"></div>
+              <div class="date-strip" id="date-strip"></div><div class="date-legend"><span><i></i> Есть свободное время</span><span>Серые даты — мест нет</span></div>
               <div id="time-slots"></div>
             </section>
           </div>
@@ -686,7 +700,7 @@
       // Данные из API: профиль текущего клиента, доступные услуги/мастера, его записи и избранное.\n      let profile=null,services=[],masters=[],bookings=[],favorites=[];
       // Состояние экрана: активная запись, текущий раздел и выбранный фильтр услуг.\n      let activeVisit=null,currentView='overview',serviceFilter='Все услуги';
       // Выбор в сценарии записи: идентификаторы услуги/мастера, локальная дата мастера и выбранный UTC-слот.\n      let selectedServiceId=null,selectedMasterId=null,selectedDateKey=null,selectedSlot=null;
-      // Управление календарём и диалогами: смещение дат, режим новой записи/переноса, подтверждаемое действие и таймер уведомления.\n      let dateOffset=0,bookingMode='new',modalAction=null,toastTimer=null;
+      // Управление календарём и диалогами: смещение дат, режим новой записи/переноса, подтверждаемое действие и таймер уведомления.\n      let dateOffset=0,bookingMode='new',modalAction=null,toastTimer=null,availabilityCalendar={},availabilityCacheKey='',availabilityMonth=null;
 
       // Отправляет запрос к auth-api с cookie текущей сессии; разбирает JSON и выбрасывает ошибку с HTTP-статусом.
       async function api(path,options={}){
@@ -792,14 +806,40 @@
         const matching=masters.filter(m=>m.id===selected.masterId||services.some(s=>s.masterId===m.id&&s.category===selected.category));
         if(!matching.some(m=>m.id===selectedMasterId))selectedMasterId=selected.masterId||matching[0]?.id;
         $('#booking-master-list').innerHTML=matching.map(m=>`<button type="button" class="booking-master ${m.id===selectedMasterId?'selected':''}" data-book-master-choice="${m.id}"><span class="master-initial">${escapeHtml(m.name.split(' ').map(x=>x[0]).slice(0,2).join(''))}</span><strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.role)}</small></button>`).join('');
-        renderDateChoices();updateBookingSummary();loadSlots();
+        renderDateChoices();updateBookingSummary();loadAvailabilityCalendar();
       }
-      // Рисует доступные даты с учётом часового пояса выбранного мастера.
+      // Показывает полный месяц и отмечает дни, в которые сервер нашёл свободные интервалы.
       function renderDateChoices(){
-        const zone=getZone();if(!selectedDateKey)selectedDateKey=dateKeyInZone(new Date(),zone);
-        const first=addDateKey(selectedDateKey,dateOffset);const dates=Array.from({length:7},(_,i)=>addDateKey(first,i));
-        $('#calendar-month').textContent=fmtDate(dates[0],zone,{month:'long',year:'numeric'});
-        $('#date-strip').innerHTML=dates.map(key=>`<button type="button" class="date-choice ${key===selectedDateKey?'selected':''}" data-date="${key}"><span>${fmtDate(key,zone,{weekday:'short'})}</span><strong>${fmtDate(key,zone,{day:'numeric'})}</strong><small>•</small></button>`).join('');
+        const zone=getZone(),todayKey=dateKeyInZone(new Date(),zone);
+        if(!selectedDateKey)selectedDateKey=todayKey;
+        if(!availabilityMonth)availabilityMonth=selectedDateKey.slice(0,7)+'-01';
+        const [year,month]=availabilityMonth.split('-').map(Number),first=new Date(Date.UTC(year,month-1,1));
+        const offset=(first.getUTCDay()+6)%7,startKey=addDateKey(availabilityMonth, -offset);
+        const days=Array.from({length:42},(_,i)=>addDateKey(startKey,i));
+        $('#calendar-month').textContent=fmtDate(availabilityMonth,zone,{month:'long',year:'numeric'});
+        const heads=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<div class="date-weekday">'+x+'</div>').join('');
+        $('#date-strip').innerHTML=heads+days.map(k=>{
+          const free=(availabilityCalendar[k]||[]).length>0,old=k<todayKey,outside=k.slice(0,7)!==availabilityMonth;
+          return `<button type="button" class="date-choice ${free?'has-slots':'no-slots'} ${outside?'outside ':''}${k===selectedDateKey?'selected':''}" data-date="${k}" ${old||!free?'disabled':''} aria-label="${fmtDate(k,zone,{weekday:'long',day:'numeric',month:'long'})}${free?', есть свободное время':', свободного времени нет'}"><span>${fmtDate(k,zone,{weekday:'short'})}</span><strong>${fmtDate(k,zone,{day:'numeric'})}</strong><small>${free?'Свободно':'—'}</small></button>`;
+        }).join('');
+      }
+      // Загружает доступность на ближайшие два месяца и автоматически выбирает ближайшую свободную дату.
+      async function loadAvailabilityCalendar(force=false){
+        const master=getMaster(selectedMasterId),service=getService(selectedServiceId);
+        if(!master||!service)return;
+        const cacheKey=master.id+':'+service.id;
+        if(!force&&availabilityCacheKey===cacheKey&&Object.keys(availabilityCalendar).length){renderDateChoices();loadSlots();return;}
+        availabilityCacheKey=cacheKey;availabilityCalendar={};
+        $('#time-slots').innerHTML='<p class="section-sub">Ищем ближайшую свободную дату…</p>';
+        try{
+          const todayKey=dateKeyInZone(new Date(),master.timezone||getZone());
+          const data=await api('/client/availability-range?'+new URLSearchParams({master_id:master.id,service_id:service.id,from:todayKey,days:'62'}));
+          availabilityCalendar=data.dates||{};
+          const nearest=Object.keys(availabilityCalendar).sort().find(k=>(availabilityCalendar[k]||[]).length>0);
+          if(nearest){selectedDateKey=nearest;availabilityMonth=nearest.slice(0,7)+'-01';}
+          else{selectedDateKey=todayKey;availabilityMonth=todayKey.slice(0,7)+'-01';}
+          selectedSlot=null;renderDateChoices();loadSlots();
+        }catch(e){$('#time-slots').innerHTML='<p class="section-sub">Не удалось проверить ближайшие даты. Попробуйте ещё раз.</p>';showToast('Не удалось загрузить календарь доступности.');}
       }
       // Запрашивает свободные слоты у сервера и показывает состояния загрузки/ошибки/пустого результата.
       async function loadSlots(){
@@ -855,12 +895,12 @@
       $('#service-filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;serviceFilter=b.dataset.filter;renderServices();});
       $('#booking-service-list').addEventListener('click',e=>{const b=e.target.closest('[data-book-service]');if(!b)return;selectedServiceId=b.dataset.bookService;selectedMasterId=getService(selectedServiceId)?.masterId;selectedSlot=null;renderBooking();});
       $('#booking-master-list').addEventListener('click',e=>{const b=e.target.closest('[data-book-master-choice]');if(!b)return;selectedMasterId=b.dataset.bookMasterChoice;selectedSlot=null;renderBooking();});
-      $('#date-strip').addEventListener('click',e=>{const b=e.target.closest('[data-date]');if(!b)return;selectedDateKey=b.dataset.date;selectedSlot=null;renderDateChoices();loadSlots();});
+      $('#date-strip').addEventListener('click',e=>{const b=e.target.closest('[data-date]');if(!b||b.disabled)return;selectedDateKey=b.dataset.date;availabilityMonth=selectedDateKey.slice(0,7)+'-01';selectedSlot=null;renderDateChoices();loadSlots();});
       $('#time-slots').addEventListener('click',e=>{const b=e.target.closest('[data-slot]');if(!b)return;selectedSlot=b.dataset.slot;$$('.time-choice').forEach(x=>x.classList.toggle('selected',x.dataset.slot===selectedSlot));updateBookingSummary();});
       // Назад: сдвигает выбранную дату на неделю, не позволяя выбрать прошедшие даты; заново запрашивает доступность.
-      $('#dates-prev').addEventListener('click',()=>{const previous=addDateKey(selectedDateKey,-7);if(previous<dateKeyInZone(new Date(),getZone()))return;selectedDateKey=previous;dateOffset=0;selectedSlot=null;renderDateChoices();loadSlots();});
+      $('#dates-prev').addEventListener('click',()=>{const [y,m]=availabilityMonth.split('-').map(Number),prev=new Date(Date.UTC(y,m-2,1));const todayKey=dateKeyInZone(new Date(),getZone());if(prev.toISOString().slice(0,7)<todayKey.slice(0,7))return;availabilityMonth=prev.toISOString().slice(0,10);renderDateChoices();});
       // Вперёд: переносит календарь и выбранную дату на следующую неделю, затем обновляет свободные интервалы.
-      $('#dates-next').addEventListener('click',()=>{selectedDateKey=addDateKey(selectedDateKey,7);dateOffset=0;selectedSlot=null;renderDateChoices();loadSlots();});
+      $('#dates-next').addEventListener('click',()=>{const [y,m]=availabilityMonth.split('-').map(Number),next=new Date(Date.UTC(y,m,1));availabilityMonth=next.toISOString().slice(0,10);renderDateChoices();});
       $('#booking-confirm').addEventListener('click',async()=>{
         if(!selectedSlot)return;const button=$('#booking-confirm');button.disabled=true;
         try{

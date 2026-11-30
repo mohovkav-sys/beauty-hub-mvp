@@ -707,6 +707,7 @@
         const name=profile.full_name||'Клиент';
         $$('.client-name').forEach(n=>n.textContent=name);
         $('#client-name-card').textContent=name;
+        $('#profile-phone').textContent=profile.phone||'Телефон подтверждён';
         $('#profile-name').value=name;
         $$('.client-phone').forEach(n=>n.textContent=profile.phone||'');
         const phoneLine=$$('.profile-line strong')[0];if(phoneLine)phoneLine.textContent=profile.phone||'—';
@@ -728,6 +729,9 @@
         masters=Array.from(masterMap.values());
         bookings=bookingData.bookings||[];favorites=favoriteData.favorites||[];profile=profileData.profile;
         refreshActive();setProfileUI();
+        $('#history-count').textContent=String(bookings.length);
+        $('#favorites-count').textContent=String(favorites.length);
+        $('#visit-count').textContent=String(bookings.filter(b=>b.status==='completed').length);
         if(!selectedServiceId||!getService(selectedServiceId))selectedServiceId=services[0]?.id||null;
         if(!selectedMasterId||!getMaster(selectedMasterId))selectedMasterId=getService(selectedServiceId)?.masterId||masters[0]?.id||null;
         if(!selectedDateKey)selectedDateKey=dateKeyInZone(new Date(),getZone());

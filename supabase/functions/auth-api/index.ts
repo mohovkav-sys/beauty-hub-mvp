@@ -79,6 +79,20 @@ function phoneValid(phone: unknown): phone is string {
   return typeof phone === "string" && /^\+[1-9][0-9]{7,14}$/.test(phone);
 }
 // Ограничивает поддерживаемые каналы связи значениями telegram или max.
+// Проверяет, что дата существует в календаре, а не только соответствует шаблону YYYY-MM-DD.
+function validDateKey(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+// Проверяет часы и минуты в 24-часовом формате до конвертации локального времени в UTC.
+function validClock(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return false;
+  const [hour, minute] = value.split(":").map(Number);
+  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+}
 function providerValid(provider: unknown): provider is "telegram" | "max" {
   return provider === "telegram" || provider === "max";
 }
@@ -204,7 +218,8 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
     if (!await rateLimit(`booking:${user.public_user_id}`, 8, 3600)) return json({ error: "rate_limited" }, 429, headers);
     const input = await body(req);
     if (typeof input?.master_id !== "string" || typeof input?.service_id !== "string" ||
-        typeof input?.slot_time !== "string" || !Number.isFinite(Date.parse(input.slot_time))) {
+        typeof input?.slot_time !== "string" || !Number.isFinite(Date.parse(input.slot_time)) ||
+        Date.parse(input.slot_time) <= Date.now()) {
       return json({ error: "invalid_input" }, 400, headers);
     }
     const { data, error } = await db.rpc("client_create_booking", {
@@ -242,7 +257,8 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
   if (rescheduleMatch && method === "POST") {
     if (!await rateLimit(`reschedule:${user.public_user_id}`, 8, 3600)) return json({ error: "rate_limited" }, 429, headers);
     const input = await body(req);
-    if (typeof input?.slot_time !== "string" || !Number.isFinite(Date.parse(input.slot_time))) {
+    if (typeof input?.slot_time !== "string" || !Number.isFinite(Date.parse(input.slot_time)) ||
+        Date.parse(input.slot_time) <= Date.now()) {
       return json({ error: "invalid_input" }, 400, headers);
     }
     const { data, error } = await db.rpc("client_request_reschedule", {
@@ -454,8 +470,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     const date = typeof input?.date === "string" ? input.date : "";
     const time = typeof input?.time === "string" ? input.time : "";
     if (!fullName || fullName.length > 120 || !phoneValid(phone) ||
-        !/^[0-9a-f-]{36}$/i.test(serviceId) || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-        !/^\d{2}:\d{2}$/.test(time)) {
+        !/^[0-9a-f-]{36}$/i.test(serviceId) || !validDateKey(date) || !validClock(time)) {
       return json({ error: "invalid_input" }, 400, headers);
     }
     const { data: service, error: serviceError } = await db.from("services")

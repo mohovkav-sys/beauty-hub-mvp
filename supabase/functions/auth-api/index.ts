@@ -394,7 +394,6 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       const sorted = dates.filter(Boolean).sort();
       if (!sorted.length) return [];
       const from = localSlotIso(sorted[0], "00:00", timezone);
-      const to = localSlotIso(new Date(Date.UTC(...sorted[sorted.length - 1].split("-").map(Number).map((n, i) => i === 1 ? n - 1 : n))).toISOString().slice(0, 10), "00:00", timezone);
       // Конечную границу вычисляем календарно, чтобы включить все записи последнего дня.
       const [year, month, day] = sorted[sorted.length - 1].split("-").map(Number);
       const nextDay = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);

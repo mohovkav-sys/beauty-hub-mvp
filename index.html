@@ -438,7 +438,11 @@
     .auth-resend { display:block; width:100%; margin:12px auto 0; padding:4px 8px; border:0; background:transparent; color:var(--purple-800); font:inherit; font-size:13px; text-align:center; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
     .auth-resend:disabled { color:var(--muted); text-decoration:none; cursor:default; }
     .auth-link { display: inline-flex; margin-top: 10px; color: var(--purple-700); font-weight: 800; text-decoration: underline; }
-    .auth-phone-field { display:flex; align-items:center; min-height:52px; border:1px solid #e4dfe6; border-radius:11px; background:#fff; overflow:hidden; }\n    .auth-phone-prefix { flex:0 0 auto; padding:0 0 0 16px; color:#777; font-size:16px; font-weight:700; }\n    .auth-phone-field input { min-width:0; width:100%; min-height:50px; padding:0 16px 0 8px; border:0; outline:0; box-shadow:none; font:inherit; font-size:16px; }\n    .auth-phone-field:focus-within { border-color:var(--purple-400); box-shadow:0 0 0 3px rgba(196,55,220,.1); }\n    .auth-code { margin-top: 14px; }
+    .auth-phone-field { display:flex; align-items:center; min-height:52px; border:1px solid #e4dfe6; border-radius:11px; background:#fff; overflow:hidden; }
+    .auth-phone-prefix { flex:0 0 auto; padding:0 0 0 16px; color:#777; font-size:16px; font-weight:700; }
+    .auth-phone-field input { min-width:0; width:100%; min-height:50px; padding:0 16px 0 8px; border:0; outline:0; box-shadow:none; font:inherit; font-size:16px; }
+    .auth-phone-field:focus-within { border-color:var(--purple-400); box-shadow:0 0 0 3px rgba(196,55,220,.1); }
+    .auth-code { margin-top: 14px; }
     .auth-code input { width: 100%; min-height: 52px; padding: 0 16px; border: 1px solid #e4dfe6; border-radius: 11px; font-size: 22px; font-weight: 800; letter-spacing: .3em; text-align: center; }
     .auth-code input:focus { outline: none; border-color: var(--purple-400); box-shadow: 0 0 0 3px rgba(196,55,220,.1); }
     .auth-account { padding: 16px; border-radius: 15px; background: var(--purple-50); color: var(--purple-900); }
@@ -446,7 +450,10 @@
     .auth-account span { margin-top: 4px; color: var(--muted); font-size: 12px; }
     @media (max-width: 700px) {
       .auth-modal { padding: 28px 21px; border-radius: 22px; }
-      .auth-modal h2 { font-size: 26px; }\n    }\n    @media (max-width: 430px) {\n      .auth-actions { grid-template-columns: 1fr; }\n    }\n    @media (max-width: 700px) {
+      .auth-modal h2 { font-size: 26px; }
+    }
+    @media (max-width: 430px) {
+      .auth-actions { grid-template-columns: 1fr; }
     }
 
   </style>
@@ -732,7 +739,9 @@
 
       // В поле вводятся только 10 цифр; код страны +7 показан отдельно и неизменяем.
       phoneInput.addEventListener("input", () => {
-        phoneInput.value = phoneInput.value.replace(/\D/g, "").slice(0, 10);
+        let digits = phoneInput.value.replace(/\D/g, "");
+        if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) digits = digits.slice(1);
+        phoneInput.value = digits.slice(0, 10);
       });
 
       // Выполняет запрос к API авторизации; разбирает JSON-ответ и поднимает ошибку при неуспешном HTTP-статусе.

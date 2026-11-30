@@ -376,6 +376,97 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
   const masterId = user.public_user_id;
   const method = req.method;
 
+  // Ищет будущие записи, которые перестанут помещаться в изменённое расписание.
+  async function findScheduleConflicts(rows: Array<Record<string, unknown>>, weeklyMode: boolean) {
+    const { data: masterProfile, error: masterProfileError } = await db.from("users")
+      .select("timezone").eq("id", masterId).single();
+    if (masterProfileError) throw masterProfileError;
+    const timezone = masterProfile?.timezone || "Europe/Moscow";
+    let query = db.from("bookings")
+      .select("id,slot_time,duration_minutes,client:users!bookings_client_id_fkey(full_name),service:services!bookings_service_id_fkey(title,duration_minutes,duration_max_minutes)")
+      .eq("master_id", masterId).in("status", ["pending", "confirmed"])
+      .gte("slot_time", new Date().toISOString());
+
+    if (weeklyMode) {
+      query = query.lt("slot_time", new Date(Date.now() + 90 * 86400000).toISOString());
+    } else {
+      const dates = rows.map((row) => String(row.work_date || ""));
+      const sorted = dates.filter(Boolean).sort();
+      if (!sorted.length) return [];
+      const from = localSlotIso(sorted[0], "00:00", timezone);
+      const to = localSlotIso(new Date(Date.UTC(...sorted[sorted.length - 1].split("-").map(Number).map((n, i) => i === 1 ? n - 1 : n))).toISOString().slice(0, 10), "00:00", timezone);
+      // Конечную границу вычисляем календарно, чтобы включить все записи последнего дня.
+      const [year, month, day] = sorted[sorted.length - 1].split("-").map(Number);
+      const nextDay = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+      query = query.gte("slot_time", from).lt("slot_time", localSlotIso(nextDay, "00:00", timezone));
+    }
+
+    const { data: bookings, error: bookingsError } = await query.order("slot_time", { ascending: true });
+    if (bookingsError) throw bookingsError;
+    const conflicts: Array<Record<string, unknown>> = [];
+
+    for (const booking of bookings || []) {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23",
+      }).formatToParts(new Date(booking.slot_time));
+      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+      const localDate = values.year + "-" + values.month + "-" + values.day;
+      const weekdayIndex: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      const row = weeklyMode
+        ? rows.find((item) => Number(item.weekday) === weekdayIndex[values.weekday])
+        : rows.find((item) => item.work_date === localDate);
+      if (!row) continue;
+
+      const isWorking = row.is_working === true;
+      const start = isWorking ? String(row.start_time || "").slice(0, 5) : "";
+      const end = isWorking ? String(row.end_time || "").slice(0, 5) : "";
+      const startMinutes = Number(values.hour) * 60 + Number(values.minute);
+      const duration = Number(booking.duration_minutes || booking.service?.duration_max_minutes ||
+        booking.service?.duration_minutes || 0);
+      const endMinutes = startMinutes + duration;
+      const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+      const breakStart = row.break_start ? toMinutes(String(row.break_start)) : null;
+      const breakEnd = row.break_end ? toMinutes(String(row.break_end)) : null;
+      const outside = !isWorking || !start || !end ||
+        startMinutes < toMinutes(start) || endMinutes > toMinutes(end) ||
+        (breakStart !== null && breakEnd !== null && startMinutes < breakEnd && endMinutes > breakStart);
+      if (!outside) continue;
+
+      const reason = !isWorking ? "день закрывается" :
+        breakStart !== null && breakEnd !== null && startMinutes < breakEnd && endMinutes > breakStart
+          ? "запись пересекается с перерывом" : "запись выходит за новые рабочие часы";
+      conflicts.push({
+        booking_id: booking.id,
+        conflict_type: !isWorking ? "schedule_closed" : "schedule_changed",
+        description: (booking.client?.full_name || "Клиент") + " — " +
+          (booking.service?.title || "услуга") + ": " + reason,
+      });
+    }
+    return conflicts;
+  }
+
+  // Сохраняет активные конфликты без повторного создания дублей для одной записи.
+  async function recordScheduleConflicts(conflicts: Array<Record<string, unknown>>) {
+    if (!conflicts.length) return;
+    const ids = conflicts.map((item) => String(item.booking_id));
+    const { data: existing, error: existingError } = await db.from("booking_conflicts")
+      .select("booking_id").eq("master_id", masterId).is("resolved_at", null).in("booking_id", ids);
+    if (existingError) throw existingError;
+    const activeIds = new Set((existing || []).map((item) => item.booking_id));
+    const fresh = conflicts.filter((item) => !activeIds.has(String(item.booking_id)));
+    if (!fresh.length) return;
+    const batchId = crypto.randomUUID();
+    const { error } = await db.from("booking_conflicts").insert(fresh.map((item) => ({
+      batch_id: batchId,
+      master_id: masterId,
+      booking_id: item.booking_id,
+      conflict_type: item.conflict_type,
+      description: item.description,
+    })));
+    if (error) throw error;
+  }
+
   if (path.endsWith("/master/profile") && method === "GET") {
     const { data, error } = await db.from("users")
       .select("id,full_name,phone,role,specialization,bio,avatar_url,timezone")
@@ -659,10 +750,15 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
         start_time: start, end_time: end, break_start: breakStart, break_end: breakEnd,
         note: typeof item.note === "string" ? item.note.slice(0, 500) : null });
     }
+    const conflicts = await findScheduleConflicts(rows, false);
+    if (conflicts.length && input.force !== true) {
+      return json({ error: "schedule_conflicts", conflicts }, 409, headers);
+    }
     const { data, error } = await db.from("master_schedule_overrides").upsert(rows, { onConflict: "master_id,work_date" })
       .select("work_date,is_working,start_time,end_time,break_start,break_end,note");
     if (error) throw error;
-    return json({ ok: true, overrides: data ?? [] }, 200, headers);
+    if (input.force === true) await recordScheduleConflicts(conflicts);
+    return json({ ok: true, overrides: data ?? [], conflicts: conflicts.length }, 200, headers);
   }
 
   if (path.endsWith("/master/schedule/weekly") && method === "POST") {
@@ -691,10 +787,15 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       rows.push({ master_id: masterId, weekday, is_working: item.is_working,
         start_time: start, end_time: end, break_start: breakStart, break_end: breakEnd });
     }
+    const conflicts = await findScheduleConflicts(rows, true);
+    if (conflicts.length && input.force !== true) {
+      return json({ error: "schedule_conflicts", conflicts }, 409, headers);
+    }
     const { data, error } = await db.from("master_working_hours").upsert(rows, { onConflict: "master_id,weekday" })
       .select("weekday,is_working,start_time,end_time,break_start,break_end");
     if (error) throw error;
-    return json({ ok: true, weekly: data ?? [] }, 200, headers);
+    if (input.force === true) await recordScheduleConflicts(conflicts);
+    return json({ ok: true, weekly: data ?? [], conflicts: conflicts.length }, 200, headers);
   }
 
   return json({ error: "not_found" }, 404, headers);

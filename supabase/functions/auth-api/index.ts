@@ -1006,7 +1006,8 @@ Deno.serve(async (req: Request) => {
 
   // Убираем служебный префикс Supabase Functions: маршруты ниже ожидают путь от корня auth-api.
   const path = new URL(req.url).pathname
-    .replace(/^\/functions\/v1\/auth-api(?=\/|$)/, "")
+    // В зависимости от прокси URL может содержать как путь функции Supabase, так и исходный путь Vercel.
+    .replace(/^\/(?:functions\/v1\/auth-api|api\/auth)(?=\/|$)/, "")
     .replace(/\/$/, "") || "/";
   try {
     if (path.includes("/master/")) return await masterRoute(req, path, headers);

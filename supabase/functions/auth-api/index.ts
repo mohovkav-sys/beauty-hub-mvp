@@ -748,6 +748,33 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     return json({ bookings: data ?? [] }, 200, headers);
   }
 
+  // Изменяет длительность одной записи атомарно: проверка пересечений и запись конфликтов выполняются в PostgreSQL.
+  const bookingDurationMatch = path.match(/\\/master\\/bookings\\/([0-9a-f-]{36})\\/duration$/i);
+  if (bookingDurationMatch && method === "POST") {
+    const input = await body(req);
+    const duration = Number(input?.duration_minutes);
+    if (!Number.isInteger(duration) || duration < 5 || duration > 600) {
+      return json({ error: "invalid_duration" }, 400, headers);
+    }
+    const { data, error } = await db.rpc("master_update_booking_duration", {
+      p_master_id: masterId,
+      p_booking_id: bookingDurationMatch[1],
+      p_duration_minutes: duration,
+      p_force: input?.force === true,
+    });
+    if (error) {
+      if (error.message?.includes("booking_not_found_or_not_editable")) {
+        return json({ error: "booking_not_found_or_not_editable" }, 404, headers);
+      }
+      if (error.message?.includes("invalid_duration")) return json({ error: "invalid_duration" }, 400, headers);
+      throw error;
+    }
+    if (data?.requires_confirmation) {
+      return json({ error: "booking_duration_requires_confirmation", ...data }, 409, headers);
+    }
+    return json(data, 200, headers);
+  }
+
   // Закрывает конфликт только в кабинете его владельца; история остаётся для аудита.
   const conflictResolveMatch = path.match(/\/master\/conflicts\/([0-9a-f-]{36})\/resolve$/i);
   if (conflictResolveMatch && method === "POST") {

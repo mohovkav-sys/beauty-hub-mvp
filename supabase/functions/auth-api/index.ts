@@ -206,21 +206,27 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
     const from = url.searchParams.get("from") || "";
     const days = Number(url.searchParams.get("days") || "62");
     if (!/^[0-9a-f-]{36}$/i.test(masterId) || !/^[0-9a-f-]{36}$/i.test(serviceId) ||
-        !/^\\d{4}-\\d{2}-\\d{2}$/.test(from) || !Number.isInteger(days) || days < 1 || days > 62) {
+        !/^\d{4}-\d{2}-\d{2}$/.test(from) || !Number.isInteger(days) || days < 1 || days > 62) {
       return json({ error: "invalid_input" }, 400, headers);
     }
     const dates: Record<string, string[]> = {};
     const [year, month, day] = from.split("-").map(Number);
     const startDate = new Date(Date.UTC(year, month - 1, day));
-    for (let i = 0; i < days; i++) {
-      const date = new Date(startDate.getTime() + i * 86400000).toISOString().slice(0, 10);
-      const { data, error } = await db.rpc("client_get_availability", {
-        p_master_id: masterId, p_service_id: serviceId, p_date: date,
-      });
-      if (error) throw error;
-      dates[date] = (data ?? []).map((slot: { slot_time: string } | string) =>
-        typeof slot === "string" ? slot : slot.slot_time
-      );
+    const range = Array.from({ length: days }, (_, i) =>
+      new Date(startDate.getTime() + i * 86400000).toISOString().slice(0, 10)
+    );
+    for (let offset = 0; offset < range.length; offset += 8) {
+      const batch = range.slice(offset, offset + 8);
+      const results = await Promise.all(batch.map(async (date) => {
+        const { data, error } = await db.rpc("client_get_availability", {
+          p_master_id: masterId, p_service_id: serviceId, p_date: date,
+        });
+        if (error) throw error;
+        return [date, (data ?? []).map((slot: { slot_time: string } | string) =>
+          typeof slot === "string" ? slot : slot.slot_time
+        )] as const;
+      }));
+      for (const [date, slots] of results) dates[date] = slots;
     }
     return json({ dates }, 200, headers);
   }
@@ -854,22 +860,28 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     const serviceId = url.searchParams.get("service_id") || "";
     const from = url.searchParams.get("from") || "";
     const days = Number(url.searchParams.get("days") || "62");
-    if (!/^[0-9a-f-]{36}$/i.test(serviceId) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(from) ||
+    if (!/^[0-9a-f-]{36}$/i.test(serviceId) || !/^\d{4}-\d{2}-\d{2}$/.test(from) ||
         !Number.isInteger(days) || days < 1 || days > 62) {
       return json({ error: "invalid_input" }, 400, headers);
     }
     const dates: Record<string, string[]> = {};
     const [year, month, day] = from.split("-").map(Number);
     const startDate = new Date(Date.UTC(year, month - 1, day));
-    for (let i = 0; i < days; i++) {
-      const date = new Date(startDate.getTime() + i * 86400000).toISOString().slice(0, 10);
-      const { data, error } = await db.rpc("client_get_availability", {
-        p_master_id: masterId, p_service_id: serviceId, p_date: date,
-      });
-      if (error) throw error;
-      dates[date] = (data ?? []).map((slot: { slot_time: string } | string) =>
-        typeof slot === "string" ? slot : slot.slot_time
-      );
+    const range = Array.from({ length: days }, (_, i) =>
+      new Date(startDate.getTime() + i * 86400000).toISOString().slice(0, 10)
+    );
+    for (let offset = 0; offset < range.length; offset += 8) {
+      const batch = range.slice(offset, offset + 8);
+      const results = await Promise.all(batch.map(async (date) => {
+        const { data, error } = await db.rpc("client_get_availability", {
+          p_master_id: masterId, p_service_id: serviceId, p_date: date,
+        });
+        if (error) throw error;
+        return [date, (data ?? []).map((slot: { slot_time: string } | string) =>
+          typeof slot === "string" ? slot : slot.slot_time
+        )] as const;
+      }));
+      for (const [date, slots] of results) dates[date] = slots;
     }
     return json({ dates }, 200, headers);
   }

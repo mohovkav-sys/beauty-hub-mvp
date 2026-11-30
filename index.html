@@ -762,7 +762,7 @@
         authButton.textContent = currentUser ? "Мой аккаунт" : "Войти";
         if (currentUser) {
           const cabinetLink = document.getElementById("auth-open-cabinet");
-          cabinetLink.hidden = currentUser.role !== "client";
+          cabinetLink.hidden = false;
           cabinetLink.href = currentUser.role === "master" ? "master.html" : "client.html";
           document.getElementById("auth-account-name").textContent = currentUser.full_name || "Аккаунт Beauty Hub";
           document.getElementById("auth-account-phone").textContent = currentUser.phone || "";

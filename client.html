@@ -523,7 +523,7 @@
             <div class="profile-head">
               <div class="avatar-wrap">
                 <img id="client-avatar" class="client-avatar" alt="Аватар Анны Смирновой">
-                <label class="avatar-upload" title="Загрузить своё фото">✎<input id="avatar-file" type="file" accept="image/*"></label>
+               
               </div>
               <div><p class="eyebrow">Мой профиль</p><h2 class="client-name" id="client-name-card">Клиент</h2><p class="client-phone">—</p><span class="tag" style="margin-top:9px">Постоянный клиент</span></div>
             </div>
@@ -696,7 +696,7 @@
         const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));return `${v.year}-${v.month}-${v.day}`;
       }
       function addDateKey(key,days){const [y,m,d]=key.split('-').map(Number);const x=new Date(Date.UTC(y,m-1,d+days));return `${x.getUTCFullYear()}-${String(x.getUTCMonth()+1).padStart(2,'0')}-${String(x.getUTCDate()).padStart(2,'0')}`;}
-      function dateObj(key){return new Date(key+'T12:00:00Z');}
+      function dateObj(key){return new Date(key+'T06:00:00Z');}
       function fmtDate(key,zone,opts={weekday:'long',day:'numeric',month:'long'}){return new Intl.DateTimeFormat('ru-RU',{...opts,timeZone:zone}).format(dateObj(key));}
       function fmtTime(iso,zone){return new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:zone}).format(new Date(iso));}
       function getService(id){return services.find(x=>x.id===id)||services[0]||null;}
@@ -707,12 +707,15 @@
         const name=profile.full_name||'Клиент';
         $$('.client-name').forEach(n=>n.textContent=name);
         $('#client-name-card').textContent=name;
-        $('#profile-phone').textContent=profile.phone||'Телефон подтверждён';
         $('#profile-name').value=name;
         $$('.client-phone').forEach(n=>n.textContent=profile.phone||'');
         const phoneLine=$$('.profile-line strong')[0];if(phoneLine)phoneLine.textContent=profile.phone||'—';
         $('#page-title').textContent=`Добро пожаловать, ${name.split(' ')[0]}!`;
-        $$('.side-user-copy strong').forEach(n=>n.textContent=name);
+        $('.side-user-copy strong').forEach(n=>n.textContent=name);
+        $('.side-avatar').forEach(n=>n.textContent=name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase());
+        const initials=name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
+        const placeholder='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><rect width="160" height="160" rx="80" fill="#f0d7f3"/><text x="80" y="94" text-anchor="middle" font-family="Arial" font-size="54" font-weight="700" fill="#51145c">'+initials+'</text></svg>');
+        ['#client-avatar','#client-avatar-large'].forEach(sel=>{const img=$(sel);if(img)img.src=profile.avatar_url||placeholder;});
       }
       function refreshActive(){
         const now=Date.now();
@@ -729,9 +732,6 @@
         masters=Array.from(masterMap.values());
         bookings=bookingData.bookings||[];favorites=favoriteData.favorites||[];profile=profileData.profile;
         refreshActive();setProfileUI();
-        $('#history-count').textContent=String(bookings.length);
-        $('#favorites-count').textContent=String(favorites.length);
-        $('#visit-count').textContent=String(bookings.filter(b=>b.status==='completed').length);
         if(!selectedServiceId||!getService(selectedServiceId))selectedServiceId=services[0]?.id||null;
         if(!selectedMasterId||!getMaster(selectedMasterId))selectedMasterId=getService(selectedServiceId)?.masterId||masters[0]?.id||null;
         if(!selectedDateKey)selectedDateKey=dateKeyInZone(new Date(),getZone());
@@ -747,9 +747,10 @@
         host.innerHTML=`<div class="appointment-kicker">Ваш следующий визит · ${status}</div><h2 class="appointment-title">${escapeHtml(s?.name||activeVisit.services?.title||'Процедура')}</h2><p class="appointment-master">Мастер: <strong>${escapeHtml(m?.name||activeVisit.users?.full_name||'Мастер')}</strong></p><div class="appointment-date"><div class="date-tile"><strong>${new Intl.DateTimeFormat('ru-RU',{day:'numeric',timeZone:zone}).format(d)}</strong><span>${new Intl.DateTimeFormat('ru-RU',{month:'short',timeZone:zone}).format(d).replace('.','')}</span></div><div><div class="time-big">${fmtTime(activeVisit.slot_time,zone)}</div><div class="date-full">${new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:zone}).format(d)}</div></div></div><div class="appointment-actions"><button class="btn secondary" data-reschedule>Перенести запись</button><button class="btn secondary" data-cancel-visit ${canCancel?'':'disabled'}>Отменить запись</button></div><p class="cancel-note">Бесплатная отмена доступна не позднее чем за 3 часа до визита.${canCancel?'':' Срок бесплатной отмены уже истёк.'}</p>`;
       }
       function renderServices(){
+        const categories=[...new Set(services.map(s=>s.category).filter(Boolean))];
+        $('#service-filters').innerHTML=['Все услуги',...categories].map(c=>`<button class="filter-chip ${serviceFilter===c?'active':''}" data-filter="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join('');
         const filtered=services.filter(s=>serviceFilter==='Все услуги'||s.category===serviceFilter);
-        $('#service-list').innerHTML=filtered.length?filtered.map(s=>`<article class="service-item"><div class="service-item-top"><span class="service-symbol">✧</span><span class="tag">${escapeHtml(s.category)}</span></div><h3>${escapeHtml(s.name)}</h3><p>${escapeHtml(s.desc)}</p><div class="service-item-bottom"><span><strong class="service-price">${money(s.price)}</strong><small class="service-duration">${s.duration} минут</small></span><button class="btn" data-select-service="${s.id}">Записаться</button></div></article>`).join(''):'<p class="section-sub">Пока нет доступных услуг.</p>';
-        $$('#service-filters .filter-chip').forEach(b=>b.classList.toggle('active',b.dataset.filter===serviceFilter));
+        $('#service-list').innerHTML=filtered.length?filtered.map(s=>`<article class="service-item"><div class="service-item-top"><span class="service-symbol">✧</span><span class="tag">${escapeHtml(s.category)}</span></div><h3>${escapeHtml(s.name)}</h3><p>${escapeHtml(s.desc)}</p><button class="text-link" data-add-favorite="${s.masterId}">♡ Добавить мастера в избранное</button><div class="service-item-bottom"><span><strong class="service-price">${money(s.price)}</strong><small class="service-duration">${s.duration} минут</small></span><button class="btn" data-select-service="${s.id}">Записаться</button></div></article>`).join(''):'<p class="section-sub">Пока нет доступных услуг.</p>';
       }
       function renderHistory(){
         const list=$('#history-list');
@@ -819,6 +820,7 @@
         if(e.target.closest('[data-cancel-visit]'))requestCancel();
         const svc=e.target.closest('[data-select-service]');if(svc){selectedServiceId=svc.dataset.selectService;selectedMasterId=getService(selectedServiceId)?.masterId;bookingMode='new';selectedSlot=null;openView('booking');}
         const master=e.target.closest('[data-book-master]');if(master){const candidate=services.find(s=>s.masterId===master.dataset.bookMaster)||services[0];if(candidate){selectedServiceId=candidate.id;selectedMasterId=candidate.masterId;bookingMode='new';selectedSlot=null;openView('booking');}}
+        const add=e.target.closest('[data-add-favorite]');if(add)api('/client/favorites',{method:'POST',body:JSON.stringify({master_id:add.dataset.addFavorite})}).then(loadAll).then(()=>showToast('Мастер добавлен в избранное')).catch(()=>showToast('Не удалось добавить мастера в избранное'));
         const remove=e.target.closest('[data-remove-favorite]');if(remove)api('/client/favorites/'+remove.dataset.removeFavorite,{method:'POST',body:'{}'}).then(loadAll).then(()=>showToast('Мастер удалён из избранного')).catch(()=>showToast('Не удалось изменить избранное'));
       });
       $('#service-filters').addEventListener('click',e=>{const b=e.target.closest('[data-filter]');if(!b)return;serviceFilter=b.dataset.filter;renderServices();});

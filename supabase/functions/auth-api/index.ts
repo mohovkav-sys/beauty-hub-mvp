@@ -748,6 +748,18 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     return json({ bookings: data ?? [] }, 200, headers);
   }
 
+  // Закрывает конфликт только в кабинете его владельца; история остаётся для аудита.
+  const conflictResolveMatch = path.match(/\/master\/conflicts\/([0-9a-f-]{36})\/resolve$/i);
+  if (conflictResolveMatch && method === "POST") {
+    const { data, error } = await db.from("booking_conflicts")
+      .update({ resolved_at: new Date().toISOString(), resolved_by: masterId })
+      .eq("id", conflictResolveMatch[1]).eq("master_id", masterId).is("resolved_at", null)
+      .select("id,booking_id,resolved_at").maybeSingle();
+    if (error) throw error;
+    if (!data) return json({ error: "conflict_not_found_or_already_resolved" }, 404, headers);
+    return json({ ok: true, conflict: data }, 200, headers);
+  }
+
   const bookingStatusMatch = path.match(/\/master\/bookings\/([0-9a-f-]{36})\/status$/i);
   if (bookingStatusMatch && method === "POST") {
     const input = await body(req);

@@ -824,7 +824,7 @@
         }).join('');
         const prev=$('#dates-prev'),next=$('#dates-next');
         if(prev)prev.disabled=availabilityWindowStart<=todayKey;
-        if(next)next.disabled=!availabilityCalendar[addDateKey(availabilityWindowStart,14)]&&endKey>=Object.keys(availabilityCalendar).sort().slice(-1)[0];
+        if(next){const lastKey=Object.keys(availabilityCalendar).sort().slice(-1)[0];next.disabled=!lastKey||addDateKey(availabilityWindowStart,14)>lastKey;}
       }
       // Загружает доступность на ближайшие два месяца и автоматически выбирает ближайшую свободную дату.
       async function loadAvailabilityCalendar(force=false){

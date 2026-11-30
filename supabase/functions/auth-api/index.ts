@@ -268,7 +268,7 @@ Deno.serve(async (req: Request) => {
 
   const path = new URL(req.url).pathname.replace(/\/$/, "");
   try {
-    if (path.startsWith("/client/")) return await clientRoute(req, path, headers);
+    if (path.includes("/client/")) return await clientRoute(req, path, headers);
 
     if (path.endsWith("/health") && req.method === "GET") {
       return json({ ok: true, service: "auth-api" }, 200, headers);

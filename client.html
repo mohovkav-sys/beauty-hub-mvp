@@ -666,7 +666,7 @@
   <script>
     (() => {
       'use strict';
-      const API='/api/auth';
+      // API — единая точка входа для защищённых запросов личного кабинета клиента.\n      const API='/api/auth';
       const $=(selector,root=document)=>root.querySelector(selector);
       const $$=(selector,root=document)=>Array.from(root.querySelectorAll(selector));
       const money=n=>new Intl.NumberFormat('ru-RU').format(Number(n)||0)+' ₽';
@@ -679,10 +679,10 @@
         booking:['Записаться к мастеру','Выберите услугу, мастера, дату и время'],
         profile:['Мой профиль','Ваши личные данные']
       };
-      let profile=null,services=[],masters=[],bookings=[],favorites=[];
-      let activeVisit=null,currentView='overview',serviceFilter='Все услуги';
-      let selectedServiceId=null,selectedMasterId=null,selectedDateKey=null,selectedSlot=null;
-      let dateOffset=0,bookingMode='new',modalAction=null,toastTimer=null;
+      // Данные из API: профиль текущего клиента, доступные услуги/мастера, его записи и избранное.\n      let profile=null,services=[],masters=[],bookings=[],favorites=[];
+      // Состояние экрана: активная запись, текущий раздел и выбранный фильтр услуг.\n      let activeVisit=null,currentView='overview',serviceFilter='Все услуги';
+      // Выбор в сценарии записи: идентификаторы услуги/мастера, локальная дата мастера и выбранный UTC-слот.\n      let selectedServiceId=null,selectedMasterId=null,selectedDateKey=null,selectedSlot=null;
+      // Управление календарём и диалогами: смещение дат, режим новой записи/переноса, подтверждаемое действие и таймер уведомления.\n      let dateOffset=0,bookingMode='new',modalAction=null,toastTimer=null;
 
       async function api(path,options={}){
         const response=await fetch(API+path,{credentials:'same-origin',...options,headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(options.headers||{})}});

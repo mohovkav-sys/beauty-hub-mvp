@@ -683,6 +683,30 @@
     </section>
   </div>
 
+  <!-- Карточка клиента: история услуг ограничена записями текущего мастера. -->
+  <div class="modal-backdrop" id="client-history-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="client-history-title" style="max-width:620px">
+      <div class="modal-head">
+        <div><p class="eyebrow">Карточка клиента</p><h2 id="client-history-title">История посещений</h2><p class="modal-intro">Услуги, которые клиент получал у вас.</p></div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Закрыть">×</button>
+      </div>
+      <div id="client-history-content"><p class="field-hint">Здесь появится история посещений.</p></div>
+      <div class="modal-actions"><button class="btn secondary" type="button" data-close-modal>Закрыть</button></div>
+    </section>
+  </div>
+
+  <style>
+    .booking-item.has-conflict{border:1px solid #d64545;background:rgba(214,69,69,.055)}
+    .conflict-tag{background:#d64545;color:#fff}
+    .booking-conflict-note{color:#b42318;font-size:12px;font-weight:600}
+    .client-history-link{border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(116,29,130,.35);text-underline-offset:3px}
+    .client-phone-link,.client-history-contact a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+    .client-history-contact{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--border,#eee)}
+    .client-history-list{display:grid;gap:10px;max-height:52vh;overflow:auto;padding:12px 2px}
+    .client-history-entry{display:grid;gap:5px;padding:12px;border:1px solid var(--border,#eee);border-radius:12px}
+    .client-history-entry span{font-size:13px;color:var(--muted,#777)}
+  </style>
+
   <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
 
   <script type="module" src="/master.js"></script>

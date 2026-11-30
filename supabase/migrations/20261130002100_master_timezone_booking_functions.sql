@@ -144,4 +144,5 @@ grant execute on function public.client_get_availability(uuid,uuid,date) to serv
 grant execute on function public.client_create_booking(uuid,uuid,uuid,timestamptz) to service_role;
 grant execute on function public.client_cancel_booking(uuid,uuid) to service_role;
 grant execute on function public.client_request_reschedule(uuid,uuid,timestamptz) to service_role;
+alter table public.users drop constraint if exists users_timezone_check;
 commit;

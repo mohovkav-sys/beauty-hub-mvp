@@ -857,8 +857,10 @@
       $('#booking-master-list').addEventListener('click',e=>{const b=e.target.closest('[data-book-master-choice]');if(!b)return;selectedMasterId=b.dataset.bookMasterChoice;selectedSlot=null;renderBooking();});
       $('#date-strip').addEventListener('click',e=>{const b=e.target.closest('[data-date]');if(!b)return;selectedDateKey=b.dataset.date;selectedSlot=null;renderDateChoices();loadSlots();});
       $('#time-slots').addEventListener('click',e=>{const b=e.target.closest('[data-slot]');if(!b)return;selectedSlot=b.dataset.slot;$$('.time-choice').forEach(x=>x.classList.toggle('selected',x.dataset.slot===selectedSlot));updateBookingSummary();});
-      $('#dates-prev').addEventListener('click',()=>{dateOffset=Math.max(0,dateOffset-7);renderDateChoices();});
-      $('#dates-next').addEventListener('click',()=>{dateOffset+=7;renderDateChoices();});
+      // Назад: сдвигает выбранную дату на неделю, не позволяя выбрать прошедшие даты; заново запрашивает доступность.
+      $('#dates-prev').addEventListener('click',()=>{const previous=addDateKey(selectedDateKey,-7);if(previous<dateKeyInZone(new Date(),getZone()))return;selectedDateKey=previous;dateOffset=0;selectedSlot=null;renderDateChoices();loadSlots();});
+      // Вперёд: переносит календарь и выбранную дату на следующую неделю, затем обновляет свободные интервалы.
+      $('#dates-next').addEventListener('click',()=>{selectedDateKey=addDateKey(selectedDateKey,7);dateOffset=0;selectedSlot=null;renderDateChoices();loadSlots();});
       $('#booking-confirm').addEventListener('click',async()=>{
         if(!selectedSlot)return;const button=$('#booking-confirm');button.disabled=true;
         try{

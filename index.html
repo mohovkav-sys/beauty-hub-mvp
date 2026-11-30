@@ -435,6 +435,8 @@
     .auth-actions .button { width: 100%; }
     .auth-status { margin-top: 16px; padding: 13px 15px; border-radius: 12px; background: var(--purple-50); color: var(--purple-800); font-size: 12px; line-height: 1.55; }
     .auth-status.error { background: #fff1f1; color: #9c2525; }
+    .auth-resend { display:block; width:100%; margin:12px auto 0; padding:4px 8px; border:0; background:transparent; color:var(--purple-800); font:inherit; font-size:13px; text-align:center; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+    .auth-resend:disabled { color:var(--muted); text-decoration:none; cursor:default; }
     .auth-link { display: inline-flex; margin-top: 10px; color: var(--purple-700); font-weight: 800; text-decoration: underline; }
     .auth-code { margin-top: 14px; }
     .auth-code input { width: 100%; min-height: 52px; padding: 0 16px; border: 1px solid #e4dfe6; border-radius: 11px; font-size: 22px; font-weight: 800; letter-spacing: .3em; text-align: center; }
@@ -542,14 +544,15 @@
             <input id="auth-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
           </div>
         </div>
-        <div class="auth-actions">
+        <div class="auth-actions" id="auth-request-actions">
           <button class="button" type="button" id="auth-request-code">Получить код в Telegram</button>
           <button class="button button-outline" type="button" id="auth-link-telegram">Подключить Telegram впервые</button>
         </div>
         <div class="auth-status" id="auth-status" role="status" aria-live="polite" hidden></div>
         <div class="auth-actions" id="auth-verify-actions" hidden>
-          <button class="button" type="button" id="auth-verify-code">Подтвердить код и войти</button>
+          <button class="button" type="button" id="auth-verify-code">Подтвердить</button>
         </div>
+        <button class="auth-resend" type="button" id="auth-resend-code" hidden disabled>Отправить код повторно через 60 секунд</button>
       </div>
       <div id="auth-account-panel" hidden>
         <div class="auth-account">
@@ -702,6 +705,10 @@
       const statusBox = document.getElementById("auth-status");
       const codePanel = document.getElementById("auth-code-panel");
       const verifyActions = document.getElementById("auth-verify-actions");
+      const requestActions = document.getElementById("auth-request-actions");
+      const resendButton = document.getElementById("auth-resend-code");
+      let resendTimer = null;
+      let resendSeconds = 0;
       const phoneInput = document.getElementById("auth-phone");
       const codeInput = document.getElementById("auth-code");
       const authButton = document.querySelector("[data-auth]");
@@ -737,6 +744,41 @@
         return data;
       }
 
+      // Запускает обязательную паузу перед повторной отправкой кода.
+      function startResendCountdown() {
+        if (resendTimer) clearInterval(resendTimer);
+        resendSeconds = 60;
+        resendButton.hidden = false;
+        resendButton.disabled = true;
+        const update = () => {
+          resendButton.textContent = resendSeconds > 0
+            ? "Отправить код повторно через " + resendSeconds + " секунд"
+            : "Отправить код повторно";
+          resendButton.disabled = resendSeconds > 0;
+          if (resendSeconds <= 0 && resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+          resendSeconds = Math.max(0, resendSeconds - 1);
+        };
+        update();
+        resendTimer = setInterval(update, 1000);
+      }
+
+      // Повторно отправляет код и заменяет challenge на новый.
+      async function resendLoginCode() {
+        if (resendButton.disabled || !activePhone) return;
+        resendButton.disabled = true;
+        try {
+          const data = await request("/login/request", { phone: activePhone, provider: "telegram" });
+          challengeId = data.challenge_id;
+          codeInput.value = "";
+          showStatus("Новый код отправлен в Telegram. Предыдущий код больше не используйте.");
+          startResendCountdown();
+          codeInput.focus();
+        } catch (error) {
+          resendButton.disabled = false;
+          if (error.message === "rate_limited") showStatus("Слишком много запросов. Telegram временно ограничил отправку кодов. Попробуйте позже.", true);
+          else showStatus("Не удалось отправить новый код. Попробуйте ещё раз позже.", true);
+        }
+      }
       // Показывает статус операции авторизации/привязки пользователю.
       function showStatus(message, isError = false, link = "") {
         statusBox.hidden = false;
@@ -823,9 +865,11 @@
           activePhone = phone;
           challengeId = data.challenge_id;
           codePanel.hidden = false;
+          requestActions.hidden = true;
           verifyActions.hidden = false;
           codeInput.focus();
           showStatus("Код отправлен в Telegram. Он действует 5 минут. Не сообщайте его другим людям.");
+          startResendCountdown();
         } catch (error) {
           if (error.message === "messenger_not_linked") {
             showStatus("Этот номер ещё не привязан к Telegram. Нажмите «Подключить Telegram впервые», завершите подтверждение в боте, затем запросите код.", true);
@@ -836,6 +880,8 @@
           }
         }
       });
+
+      resendButton.addEventListener("click", resendLoginCode);
 
       document.getElementById("auth-verify-code").addEventListener("click", async () => {
         const code = codeInput.value.trim();
@@ -860,6 +906,10 @@
           setUser(null);
           codePanel.hidden = true;
           verifyActions.hidden = true;
+          requestActions.hidden = false;
+          resendButton.hidden = true;
+          if (resendTimer) clearInterval(resendTimer);
+          resendTimer = null;
           challengeId = null;
           showStatus("Вы вышли из аккаунта.");
         } catch (_error) {

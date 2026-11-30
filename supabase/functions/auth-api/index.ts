@@ -8,6 +8,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!
 // INTERNAL_SECRET — общий секрет для аутентификации внутренних webhook-вызовов.
 const INTERNAL_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET")!
+// Имя Telegram-бота без @; используется для построения ссылки привязки аккаунта.
 const BOT_USERNAME = "BeautyHubAssistantBot";
 // SESSION_TTL_SECONDS — максимальный срок жизни собственной сессии в секундах (30 дней).
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -30,12 +31,16 @@ function isAllowedOrigin(origin: string) {
     return false;
   }
 }
+// Единый серверный Supabase-клиент с service-role ключом; доступен только внутри Edge Function.
 const db = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+// TextEncoder для безопасного преобразования строк в байты перед криптографическими операциями.
 const enc = new TextEncoder();
+// Преобразует массив байтов в шестнадцатеричную строку.
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+// Преобразует шестнадцатеричную строку обратно в массив байтов; оставлен как криптографический вспомогательный метод.
 const fromHex = (value: string) => new Uint8Array((value.match(/.{2}/g) ?? []).map(x => parseInt(x, 16)));
 // Возвращает SHA-256 хеш строки; используется для хранения/поиска сессии по хешу токена.
 async function sha256(value: string) {

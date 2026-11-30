@@ -143,6 +143,7 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
   }
 
   if (path.endsWith("/client/availability") && method === "GET") {
+    if (!await rateLimit(`availability:${user.public_user_id}`, 120, 900)) return json({ error: "rate_limited" }, 429, headers);
     const url = new URL(req.url);
     const masterId = url.searchParams.get("master_id");
     const serviceId = url.searchParams.get("service_id");
@@ -158,6 +159,7 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
   }
 
   if (path.endsWith("/client/bookings") && method === "POST") {
+    if (!await rateLimit(`booking:${user.public_user_id}`, 8, 3600)) return json({ error: "rate_limited" }, 429, headers);
     const input = await body(req);
     if (typeof input?.master_id !== "string" || typeof input?.service_id !== "string" ||
         typeof input?.slot_time !== "string" || !Number.isFinite(Date.parse(input.slot_time))) {
@@ -181,6 +183,7 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
 
   const cancelMatch = path.match(/\/client\/bookings\/([0-9a-f-]+)\/cancel$/i);
   if (cancelMatch && method === "POST") {
+    if (!await rateLimit(`cancel:${user.public_user_id}`, 12, 3600)) return json({ error: "rate_limited" }, 429, headers);
     const { data, error } = await db.rpc("client_cancel_booking", {
       p_client_id: user.public_user_id, p_booking_id: cancelMatch[1],
     });
@@ -195,6 +198,7 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
 
   const rescheduleMatch = path.match(/\/client\/bookings\/([0-9a-f-]+)\/reschedule$/i);
   if (rescheduleMatch && method === "POST") {
+    if (!await rateLimit(`reschedule:${user.public_user_id}`, 8, 3600)) return json({ error: "rate_limited" }, 429, headers);
     const input = await body(req);
     if (typeof input?.slot_time !== "string" || !Number.isFinite(Date.parse(input.slot_time))) {
       return json({ error: "invalid_input" }, 400, headers);
@@ -221,6 +225,9 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
   if (path.endsWith("/client/favorites") && method === "POST") {
     const input = await body(req);
     if (typeof input?.master_id !== "string") return json({ error: "invalid_input" }, 400, headers);
+    const { data: master, error: masterError } = await db.from("users").select("id,role").eq("id", input.master_id).maybeSingle();
+    if (masterError) throw masterError;
+    if (!master || master.role !== "master") return json({ error: "master_not_found" }, 404, headers);
     const { error } = await db.from("favorites").upsert({
       client_id: user.public_user_id, master_id: input.master_id,
     }, { onConflict: "client_id,master_id", ignoreDuplicates: true });

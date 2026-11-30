@@ -3,6 +3,7 @@ begin;
 create index if not exists bookings_service_id_idx on public.bookings(service_id);
 create index if not exists favorites_master_id_idx on public.favorites(master_id);
 
+-- Повторно определяет безопасный сценарий запроса переноса: проверяет срок, новое время, расписание и конфликты.
 create or replace function public.client_request_reschedule(
   p_client_id uuid,
   p_booking_id uuid,
@@ -11,13 +12,13 @@ create or replace function public.client_request_reschedule(
 returns uuid language plpgsql security definer set search_path = ''
 as $function$
 declare
-  v_booking public.bookings%rowtype;
-  v_duration integer;
-  v_local_start timestamp;
-  v_date date;
-  v_window record;
-  v_request_id uuid;
-  v_timezone text;
+  v_booking public.bookings%rowtype; -- Полная строка записи клиента, над которой выполняется операция.
+  v_duration integer; -- Продолжительность услуги в минутах для проверки занятости.
+  v_local_start timestamp; -- Локальные дата и время слота без UTC-смещения.
+  v_date date; -- Локальная календарная дата слота в часовом поясе мастера.
+  v_window record; -- Рабочее окно мастера на целевую дату.
+  v_request_id uuid; -- ID созданного запроса переноса.
+  v_timezone text; -- Часовой пояс мастера из профиля users.timezone.
 begin
   select * into v_booking from public.bookings b
   where b.id=p_booking_id and b.client_id=p_client_id for update;

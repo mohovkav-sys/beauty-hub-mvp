@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
-    build: { rollupOptions: { input: { main: 'index.html', client: 'client.html' } } },
+    build: { rollupOptions: { input: { main: 'index.html', client: 'client.html', master: 'master.html' } } },
     // Пробрасываем SUPABASE_URL и SUPABASE_ANON_KEY в код приложения без приставки VITE_
     define: {
       'import.meta.env.SUPABASE_URL': JSON.stringify(env.SUPABASE_URL ?? process.env.SUPABASE_URL ?? ''),

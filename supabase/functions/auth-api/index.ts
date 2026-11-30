@@ -415,7 +415,10 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       const matched = known.find((item) => reason.includes(item));
       return json({ error: matched || "booking_creation_failed" }, 409, headers);
     }
-    return json({ ok: true, booking_id: bookingId, status: "pending" }, 201, headers);
+    const { error: confirmError } = await db.from("bookings").update({ status: "confirmed" })
+      .eq("id", bookingId).eq("master_id", masterId).eq("status", "pending");
+    if (confirmError) throw confirmError;
+    return json({ ok: true, booking_id: bookingId, status: "confirmed" }, 201, headers);
   }
 
   if (path.endsWith("/master/bookings") && method === "GET") {
@@ -425,9 +428,16 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     if (!from || !to || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) {
       return json({ error: "invalid_date_range" }, 400, headers);
     }
+    const { data: profile, error: profileError } = await db.from("users")
+      .select("timezone").eq("id", masterId).single();
+    if (profileError) throw profileError;
+    const startIso = localSlotIso(from, "00:00", profile.timezone || "Europe/Moscow");
+    const [year, month, day] = to.split("-").map(Number);
+    const nextDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+    const endIso = localSlotIso(nextDate, "00:00", profile.timezone || "Europe/Moscow");
     const { data, error } = await db.from("bookings")
       .select("id,client_id,master_id,service_id,slot_time,status,created_at,duration_minutes,notification_channel,client:users!bookings_client_id_fkey(id,full_name,phone),service:services!bookings_service_id_fkey(id,title,price,duration_minutes,duration_max_minutes),change_requests:booking_change_requests(id,requested_slot_time,status,created_at)")
-      .eq("master_id", masterId).gte("slot_time", from + "T00:00:00").lt("slot_time", to + "T23:59:59.999")
+      .eq("master_id", masterId).gte("slot_time", startIso).lt("slot_time", endIso)
       .order("slot_time", { ascending: true });
     if (error) throw error;
     return json({ bookings: data ?? [] }, 200, headers);
@@ -452,6 +462,20 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       if (requestError) throw requestError;
     }
     return json({ ok: true, booking: data }, 200, headers);
+  }
+
+  if (path.endsWith("/master/availability") && method === "GET") {
+    const url = new URL(req.url);
+    const serviceId = url.searchParams.get("service_id") || "";
+    const date = url.searchParams.get("date") || "";
+    if (!/^[0-9a-f-]{36}$/i.test(serviceId) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+      return json({ error: "invalid_input" }, 400, headers);
+    }
+    const { data, error } = await db.rpc("client_get_availability", {
+      p_master_id: masterId, p_service_id: serviceId, p_date: date,
+    });
+    if (error) throw error;
+    return json({ slots: (data ?? []).map((item: { slot_time: string }) => item.slot_time) }, 200, headers);
   }
 
   if (path.endsWith("/master/schedule") && method === "GET") {

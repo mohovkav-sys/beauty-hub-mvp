@@ -756,10 +756,12 @@
             : "Отправить код повторно";
           resendButton.disabled = resendSeconds > 0;
           if (resendSeconds <= 0 && resendTimer) { clearInterval(resendTimer); resendTimer = null; }
-          resendSeconds = Math.max(0, resendSeconds - 1);
         };
         update();
-        resendTimer = setInterval(update, 1000);
+        resendTimer = setInterval(() => {
+          resendSeconds = Math.max(0, resendSeconds - 1);
+          update();
+        }, 1000);
       }
 
       // Повторно отправляет код и заменяет challenge на новый.

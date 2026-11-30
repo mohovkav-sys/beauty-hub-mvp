@@ -575,14 +575,18 @@
 
   <script>
     'use strict';
+    // DEMO: маркетинговые карточки услуг/мастеров, не источник истины для реального каталога и цен БД.
     const services = [{"id": "cosmetology", "number": "01", "title": "Косметология", "hint": "Уход и сияние кожи", "image": "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=900&q=85", "master": {"name": "Анастасия Лебедева", "role": "Косметолог-эстетист", "description": "Подбирает уход с учётом особенностей кожи и помогает выстроить комфортный план процедур без спешки.", "avatar": "https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=300&q=85", "meta": "Деликатный уход и индивидуальный подход", "certificates": ["Эстетическая косметология", "Уходовые протоколы", "Повышение квалификации"], "prices": [{"name": "Уходовая процедура", "price": "2 800 ₽"}, {"name": "Чистка лица", "price": "3 500 ₽"}, {"name": "Массаж лица", "price": "2 200 ₽"}]}}, {"id": "massage", "number": "02", "title": "Ручной массаж", "hint": "Расслабление и восстановление", "image": "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&w=900&q=85", "master": {"name": "Мария Орлова", "role": "Мастер ручного массажа", "description": "Помогает снять напряжение и выбрать подходящую технику массажа с учётом ваших ощущений и пожеланий.", "avatar": "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=300&q=85", "meta": "Спокойный ритм и бережные техники", "certificates": ["Классические техники массажа", "Расслабляющий массаж", "Анатомия и практика"], "prices": [{"name": "Массаж спины · 30 мин", "price": "1 800 ₽"}, {"name": "Общий массаж · 60 мин", "price": "3 200 ₽"}, {"name": "Расслабляющий массаж", "price": "2 800 ₽"}]}}, {"id": "nails", "number": "03", "title": "Маникюр и педикюр", "hint": "Аккуратность до кончиков пальцев", "image": "https://images.unsplash.com/photo-1604654894610-df63bc536371?auto=format&fit=crop&w=900&q=85", "master": {"name": "Алина Кузнецова", "role": "Мастер маникюра и педикюра", "description": "Внимательно относится к деталям, чистоте и форме. Помогает подобрать покрытие и дизайн под ваш стиль.", "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=300&q=85", "meta": "Чистый маникюр и аккуратное покрытие", "certificates": ["Комбинированный маникюр", "Современные покрытия", "Дизайн ногтей"], "prices": [{"name": "Маникюр без покрытия", "price": "1 500 ₽"}, {"name": "Маникюр с покрытием", "price": "2 300 ₽"}, {"name": "Педикюр с покрытием", "price": "2 800 ₽"}]}}, {"id": "hair", "number": "04", "title": "Стрижки и укладки", "hint": "Образ, который подходит вам", "image": "https://images.unsplash.com/photo-1562322140-8baeececf3df?auto=format&fit=crop&w=900&q=85", "master": {"name": "Екатерина Смирнова", "role": "Стилист по волосам", "description": "Топ-стилист с опытом более 10 лет. Специализируется на сложных стрижках и создании идеальных образов.", "avatar": "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=300&q=85", "meta": "Индивидуальный подбор формы и укладки", "certificates": ["Wella Professionals", "Schwarzkopf", "L’Oréal Professionnel"], "prices": [{"name": "Женская стрижка", "price": "3 500 ₽"}, {"name": "Укладка (брашинг)", "price": "2 500 ₽"}, {"name": "Вечерняя причёска", "price": "5 000 ₽"}]}}];
+    // DEMO: статические отзывы; не являются отзывами, загруженными из базы данных.
     const reviews = ["Очень понравилась атмосфера: спокойно, чисто и уютно. Мастер внимательно выслушал пожелания, всё объяснил и сделал аккуратно. Обязательно вернусь!", "Была впервые и осталась довольна. Помогли подобрать подходящую процедуру, ответили на все вопросы. Результат именно тот, на который рассчитывала.", "Приятный сервис и бережное отношение. Записаться удобно, приняли вовремя, а результат порадовал. Спасибо команде за заботу!", "В салоне красиво и комфортно. Понравилось, что мастер не торопится и подробно рассказывает о каждом этапе. Ушла с отличным настроением.", "Всё прошло отлично: доброжелательно встретили, учли мои пожелания и дали рекомендации по уходу. Уже планирую следующий визит."];
+    // activeServiceId — выбранная категория в демонстрационном каталоге главной страницы.
     let activeServiceId = 'hair';
     const $ = (selector, root=document) => root.querySelector(selector);
     const $$ = (selector, root=document) => Array.from(root.querySelectorAll(selector));
     const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
     const activeService = () => services.find((service) => service.id === activeServiceId) || services[3];
 
+    // Отрисовывает карточки услуг из локального демо-массива; не читает таблицу services.
     function renderServices() {
       $('#service-grid').innerHTML = services.map((service) => `
         <button type="button" class="service-card ${service.id === activeServiceId ? 'active' : ''}" data-service="${service.id}" aria-pressed="${service.id === activeServiceId}">
@@ -591,6 +595,7 @@
         </button>`).join('');
     }
 
+    // Показывает демонстрационный профиль мастера, связанный с выбранной маркетинговой категорией.
     function renderMaster() {
       const service = activeService();
       const master = service.master;
@@ -607,16 +612,19 @@
         </div>`;
     }
 
+    // Отображает демонстрационные отзывы, хранящиеся в массиве reviews.
     function renderReviews() {
       $('#review-track').innerHTML = reviews.map((review) => `
         <article class="review-card"><div class="review-topline"><span class="review-source">Отзыв клиента</span><span class="review-stars" aria-label="5 из 5">★★★★★</span></div><p class="review-quote">«${escapeHTML(review)}»</p><div class="review-bottom"><span class="review-guest"><span class="guest-dot">✦</span> Гость салона</span><span class="review-mark">❞</span></div></article>`).join('');
     }
 
+    // Заполняет список услуги в демонстрационной форме из локального массива.
     function populateBookingOptions() {
       const select = $('#client-service');
       select.innerHTML = '<option value="">Помогите выбрать</option>' + services.map((service) => `<optgroup label="${escapeHTML(service.title)}">${service.master.prices.map((price) => `<option value="${escapeHTML(service.title + ' — ' + price.name)}">${escapeHTML(price.name)}</option>`).join('')}</optgroup>`).join('');
     }
 
+    // Открывает демонстрационное окно заявки и подставляет выбранную услугу.
     function openBooking(serviceName='') {
       const modal = $('#booking-modal');
       $('#booking-form').hidden = false;
@@ -628,6 +636,7 @@
       $('.menu-toggle').setAttribute('aria-expanded', 'false');
       $('#mobile-nav').hidden = true;
     }
+    // Закрывает демонстрационное окно заявки без отправки данных в API.
     function closeBooking() {
       $('#booking-modal').hidden = true;
       document.body.style.overflow = '';
@@ -700,6 +709,7 @@
       let activePhone = null;
       let currentUser = null;
 
+      // Нормализует введённый телефон для дальнейшей передачи в сценарий авторизации.
       function normalizePhone(value) {
         const raw = String(value || "").trim();
         const digits = raw.replace(/\D/g, "");
@@ -710,6 +720,7 @@
         return null;
       }
 
+      // Выполняет запрос к API авторизации; разбирает JSON-ответ и поднимает ошибку при неуспешном HTTP-статусе.
       async function request(path, payload) {
         const response = await fetch(API + path, {
           method: payload ? "POST" : "GET",
@@ -726,6 +737,7 @@
         return data;
       }
 
+      // Показывает статус операции авторизации/привязки пользователю.
       function showStatus(message, isError = false, link = "") {
         statusBox.hidden = false;
         statusBox.classList.toggle("error", isError);
@@ -741,6 +753,7 @@
         }
       }
 
+      // Открывает модальное окно авторизации.
       function openModal() {
         modal.hidden = false;
         document.body.style.overflow = "hidden";
@@ -750,11 +763,13 @@
         setTimeout(() => (currentUser ? document.getElementById("auth-logout") : phoneInput).focus(), 30);
       }
 
+      // Закрывает модальное окно авторизации и очищает временное состояние.
       function closeModal() {
         modal.hidden = true;
         document.body.style.overflow = "";
       }
 
+      // Обновляет локальное состояние текущего авторизованного пользователя и отображение аккаунта.
       function setUser(user) {
         currentUser = user || null;
         loginPanel.hidden = !!currentUser;
@@ -770,6 +785,7 @@
         }
       }
 
+      // Проверяет существующую серверную сессию и обновляет состояние входа.
       async function refreshSession() {
         try {
           const data = await request("/session");

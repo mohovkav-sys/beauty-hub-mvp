@@ -267,6 +267,206 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
   return json({ error: "not_found" }, 404, headers);
 }
 
+
+async function masterRoute(req: Request, path: string, headers: HeadersInit) {
+  const user = await sessionUser(req);
+  if (!user) return json({ error: "unauthenticated" }, 401, headers);
+  if (user.role !== "master") return json({ error: "forbidden" }, 403, headers);
+  const masterId = user.public_user_id;
+  const method = req.method;
+
+  if (path.endsWith("/master/profile") && method === "GET") {
+    const { data, error } = await db.from("users")
+      .select("id,full_name,phone,role,specialization,bio,avatar_url,timezone")
+      .eq("id", masterId).eq("role", "master").single();
+    if (error) throw error;
+    return json({ profile: data }, 200, headers);
+  }
+
+  if (path.endsWith("/master/services") && method === "GET") {
+    const { data, error } = await db.from("services")
+      .select("id,master_id,title,price,duration_minutes,duration_max_minutes,description,direction,image_url,equipment,show_equipment,materials,show_materials,is_active")
+      .eq("master_id", masterId).order("created_at", { ascending: true });
+    if (error) throw error;
+    return json({ services: data ?? [] }, 200, headers);
+  }
+
+  if (path.endsWith("/master/services") && method === "POST") {
+    const input = await body(req);
+    const title = typeof input?.title === "string" ? input.title.trim() : "";
+    const price = Number(input?.price);
+    const duration = Number(input?.duration_minutes);
+    const maxDuration = input?.duration_max_minutes == null ? duration : Number(input.duration_max_minutes);
+    if (!title || title.length > 120 || !Number.isFinite(price) || price < 0 ||
+        !Number.isInteger(duration) || duration < 5 || duration > 600 ||
+        !Number.isInteger(maxDuration) || maxDuration < duration || maxDuration > 600) {
+      return json({ error: "invalid_input" }, 400, headers);
+    }
+    const payload = {
+      title, price, duration_minutes: duration, duration_max_minutes: maxDuration,
+      description: typeof input.description === "string" ? input.description.slice(0, 3000) : null,
+      direction: typeof input.direction === "string" ? input.direction.slice(0, 100) : null,
+      equipment: typeof input.equipment === "string" ? input.equipment.slice(0, 2000) : null,
+      show_equipment: input.show_equipment === true,
+      materials: typeof input.materials === "string" ? input.materials.slice(0, 2000) : null,
+      show_materials: input.show_materials === true,
+      image_url: typeof input.image_url === "string" ? input.image_url.slice(0, 2000) : null,
+      is_active: input.is_active !== false,
+    };
+    if (typeof input.id === "string" && /^[0-9a-f-]{36}$/i.test(input.id)) {
+      const { data, error } = await db.from("services").update(payload)
+        .eq("id", input.id).eq("master_id", masterId)
+        .select("id,master_id,title,price,duration_minutes,duration_max_minutes,description,direction,image_url,equipment,show_equipment,materials,show_materials,is_active").maybeSingle();
+      if (error) throw error;
+      if (!data) return json({ error: "service_not_found" }, 404, headers);
+      return json({ ok: true, service: data }, 200, headers);
+    }
+    const { data, error } = await db.from("services")
+      .insert({ ...payload, master_id: masterId })
+      .select("id,master_id,title,price,duration_minutes,duration_max_minutes,description,direction,image_url,equipment,show_equipment,materials,show_materials,is_active").single();
+    if (error) throw error;
+    return json({ ok: true, service: data }, 201, headers);
+  }
+
+  const serviceMatch = path.match(/\/master\/services\/([0-9a-f-]{36})$/i);
+  if (serviceMatch && method === "DELETE") {
+    const { data, error } = await db.from("services").update({ is_active: false })
+      .eq("id", serviceMatch[1]).eq("master_id", masterId)
+      .select("id,is_active").maybeSingle();
+    if (error) throw error;
+    if (!data) return json({ error: "service_not_found" }, 404, headers);
+    return json({ ok: true, archived: true }, 200, headers);
+  }
+  if (serviceMatch && method === "POST") {
+    const input = await body(req);
+    if (typeof input?.is_active !== "boolean") return json({ error: "invalid_input" }, 400, headers);
+    const { data, error } = await db.from("services").update({ is_active: input.is_active })
+      .eq("id", serviceMatch[1]).eq("master_id", masterId)
+      .select("id,is_active").maybeSingle();
+    if (error) throw error;
+    if (!data) return json({ error: "service_not_found" }, 404, headers);
+    return json({ ok: true, service: data }, 200, headers);
+  }
+
+  if (path.endsWith("/master/bookings") && method === "GET") {
+    const url = new URL(req.url);
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    if (!from || !to || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) {
+      return json({ error: "invalid_date_range" }, 400, headers);
+    }
+    const { data, error } = await db.from("bookings")
+      .select("id,client_id,master_id,service_id,slot_time,status,created_at,duration_minutes,notification_channel,client:users!bookings_client_id_fkey(id,full_name,phone),service:services!bookings_service_id_fkey(id,title,price,duration_minutes,duration_max_minutes),change_requests:booking_change_requests(id,requested_slot_time,status,created_at)")
+      .eq("master_id", masterId).gte("slot_time", from + "T00:00:00").lt("slot_time", to + "T23:59:59.999")
+      .order("slot_time", { ascending: true });
+    if (error) throw error;
+    return json({ bookings: data ?? [] }, 200, headers);
+  }
+
+  const bookingStatusMatch = path.match(/\/master\/bookings\/([0-9a-f-]{36})\/status$/i);
+  if (bookingStatusMatch && method === "POST") {
+    const input = await body(req);
+    const nextStatus = input?.status;
+    if (!["confirmed", "cancelled", "completed"].includes(nextStatus)) return json({ error: "invalid_status" }, 400, headers);
+    const allowedCurrent = nextStatus === "confirmed" ? ["pending"] :
+      nextStatus === "completed" ? ["confirmed"] : ["pending", "confirmed"];
+    const { data, error } = await db.from("bookings").update({ status: nextStatus })
+      .eq("id", bookingStatusMatch[1]).eq("master_id", masterId).in("status", allowedCurrent)
+      .select("id,status").maybeSingle();
+    if (error) throw error;
+    if (!data) return json({ error: "booking_not_found_or_transition_invalid" }, 409, headers);
+    if (nextStatus === "cancelled") {
+      const { error: requestError } = await db.from("booking_change_requests")
+        .update({ status: "cancelled", resolved_at: new Date().toISOString() })
+        .eq("booking_id", data.id).eq("status", "pending");
+      if (requestError) throw requestError;
+    }
+    return json({ ok: true, booking: data }, 200, headers);
+  }
+
+  if (path.endsWith("/master/schedule") && method === "GET") {
+    const url = new URL(req.url);
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    if (!from || !to || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) {
+      return json({ error: "invalid_date_range" }, 400, headers);
+    }
+    const [{ data: weekly, error: weeklyError }, { data: overrides, error: overridesError }] = await Promise.all([
+      db.from("master_working_hours").select("weekday,is_working,start_time,end_time,break_start,break_end").eq("master_id", masterId),
+      db.from("master_schedule_overrides").select("work_date,is_working,start_time,end_time,break_start,break_end,note").eq("master_id", masterId).gte("work_date", from).lte("work_date", to),
+    ]);
+    if (weeklyError) throw weeklyError;
+    if (overridesError) throw overridesError;
+    return json({ weekly: weekly ?? [], overrides: overrides ?? [] }, 200, headers);
+  }
+
+  if (path.endsWith("/master/schedule/overrides") && method === "POST") {
+    const input = await body(req);
+    if (!Array.isArray(input?.overrides) || input.overrides.length < 1 || input.overrides.length > 14) {
+      return json({ error: "invalid_input" }, 400, headers);
+    }
+    const rows = [];
+    for (const item of input.overrides) {
+      if (typeof item?.work_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(item.work_date) ||
+          typeof item.is_working !== "boolean") return json({ error: "invalid_input" }, 400, headers);
+      const start = item.is_working ? item.start_time : null;
+      const end = item.is_working ? item.end_time : null;
+      const timePattern = /^\d{2}:\d{2}(:\d{2})?$/;
+      if (item.is_working && (!timePattern.test(start ?? "") || !timePattern.test(end ?? "") || end <= start)) {
+        return json({ error: "invalid_time_range" }, 400, headers);
+      }
+      const breakStart = item.is_working ? item.break_start ?? null : null;
+      const breakEnd = item.is_working ? item.break_end ?? null : null;
+      if ((breakStart && !timePattern.test(breakStart)) || (breakEnd && !timePattern.test(breakEnd)) ||
+          (!!breakStart !== !!breakEnd) || (breakStart && (breakStart < start || breakEnd <= breakStart || breakEnd > end))) {
+        return json({ error: "invalid_break" }, 400, headers);
+      }
+      rows.push({ master_id: masterId, work_date: item.work_date, is_working: item.is_working,
+        start_time: start, end_time: end, break_start: breakStart, break_end: breakEnd,
+        note: typeof item.note === "string" ? item.note.slice(0, 500) : null });
+    }
+    const { data, error } = await db.from("master_schedule_overrides").upsert(rows, { onConflict: "master_id,work_date" })
+      .select("work_date,is_working,start_time,end_time,break_start,break_end,note");
+    if (error) throw error;
+    return json({ ok: true, overrides: data ?? [] }, 200, headers);
+  }
+
+  if (path.endsWith("/master/schedule/weekly") && method === "POST") {
+    const input = await body(req);
+    if (!Array.isArray(input?.days) || input.days.length !== 7) return json({ error: "invalid_input" }, 400, headers);
+    const rows = [];
+    const seen = new Set();
+    for (const item of input.days) {
+      const weekday = Number(item?.weekday);
+      if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6 || seen.has(weekday) || typeof item?.is_working !== "boolean") {
+        return json({ error: "invalid_input" }, 400, headers);
+      }
+      seen.add(weekday);
+      const start = item.is_working ? item.start_time : null;
+      const end = item.is_working ? item.end_time : null;
+      const timePattern = /^\d{2}:\d{2}(:\d{2})?$/;
+      if (item.is_working && (!timePattern.test(start ?? "") || !timePattern.test(end ?? "") || end <= start)) {
+        return json({ error: "invalid_time_range" }, 400, headers);
+      }
+      const breakStart = item.is_working ? item.break_start ?? null : null;
+      const breakEnd = item.is_working ? item.break_end ?? null : null;
+      if ((breakStart && !timePattern.test(breakStart)) || (breakEnd && !timePattern.test(breakEnd)) ||
+          (!!breakStart !== !!breakEnd) || (breakStart && (breakStart < start || breakEnd <= breakStart || breakEnd > end))) {
+        return json({ error: "invalid_break" }, 400, headers);
+      }
+      rows.push({ master_id: masterId, weekday, is_working: item.is_working,
+        start_time: start, end_time: end, break_start: breakStart, break_end: breakEnd });
+    }
+    const { data, error } = await db.from("master_working_hours").upsert(rows, { onConflict: "master_id,weekday" })
+      .select("weekday,is_working,start_time,end_time,break_start,break_end");
+    if (error) throw error;
+    return json({ ok: true, weekly: data ?? [] }, 200, headers);
+  }
+
+  return json({ error: "not_found" }, 404, headers);
+}
+
+
 Deno.serve(async (req: Request) => {
   const headers = cors(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers });
@@ -275,6 +475,7 @@ Deno.serve(async (req: Request) => {
 
   const path = new URL(req.url).pathname.replace(/\/$/, "");
   try {
+    if (path.includes("/master/")) return await masterRoute(req, path, headers);
     if (path.includes("/client/")) return await clientRoute(req, path, headers);
 
     if (path.endsWith("/health") && req.method === "GET") {

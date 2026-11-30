@@ -2,23 +2,34 @@
 'use strict';
 // API — адрес защищённой Edge Function; $ и $$ — короткие DOM-селекторы одного и всех элементов.
 const API='/api/auth', $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+// Дополняет число ведущим нулём для формата даты и времени.
 const pad=n=>String(n).padStart(2,'0'), money=n=>new Intl.NumberFormat('ru-RU').format(Number(n)||0)+' ₽';
+// Экранирует HTML-символы перед вставкой текста в динамическую разметку.
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Формирует календарный ключ YYYY-MM-DD из локальной даты устройства.
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+// Возвращает копию даты, установленную на начало календарного дня.
 const start=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+// Вычисляет понедельник недели, содержащей указанную дату.
 const weekStart=d=>{const x=start(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x;};
 const zoneKey=(date,zone)=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date),o=Object.fromEntries(p.map(x=>[x.type,x.value]));return o.year+'-'+o.month+'-'+o.day;};
+// Форматирует календарную дату на русском языке в часовом поясе профиля мастера.
 const dateText=k=>new Intl.DateTimeFormat('ru-RU',{weekday:'long',day:'numeric',month:'long',timeZone:profile?.timezone||'Europe/Moscow'}).format(new Date(k+'T12:00:00Z'));
+// Форматирует ISO-время на русском языке в часовом поясе профиля мастера.
 const timeText=iso=>new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:profile?.timezone||'Europe/Moscow'}).format(new Date(iso));
+// Форматирует месяц и год для заголовка календаря.
 const monthText=d=>new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'}).format(d);
+// Возвращает короткое русское название дня недели.
 const weekday=d=>new Intl.DateTimeFormat('ru-RU',{weekday:'short'}).format(d).replace('.','');
 const localIso=(k,t,z)=>{const a=k.split('-').map(Number),b=t.split(':').map(Number),target=Date.UTC(a[0],a[1]-1,a[2],b[0],b[1]);let guess=target;for(let i=0;i<4;i++){const p=new Intl.DateTimeFormat('en-CA',{timeZone:z,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(guess)),o=Object.fromEntries(p.map(x=>[x.type,x.value])),represented=Date.UTC(+o.year,+o.month-1,+o.day,+o.hour,+o.minute,+o.second),delta=target-represented;if(!delta)break;guess+=delta;}return new Date(guess).toISOString();};
 // Состояние кабинета: profile — профиль из users; services/bookings — данные API; weekly/overrides — расписание; filter/editing/action/timer — состояние интерфейса.
 let profile=null,services=[],bookings=[],weekly=[],overrides=new Map(),filter='all',editing=null,action=null,timer=null;
 // Навигационное состояние: today и месяцы календарей; выбранные даты; режим day/week; выбранная услуга/время ручной записи и доступные слоты.
 let today=start(new Date()),bookingMonth=new Date(today.getFullYear(),today.getMonth(),1),selectedBooking=start(today),scheduleMonth=new Date(today.getFullYear(),today.getMonth(),1),selectedSchedule=start(today),mode='day',createDate=add(today,1),createWeek=0,createService=null,createTime=null,available=[];
+// Генерирует сетку получасовых временных меток, используемую для визуализации интервалов.
 const slots=Array.from({length:28},(_,i)=>pad(8+Math.floor(i/2))+':'+(i%2?'30':'00'));
+// Содержит заголовок и пояснение каждого раздела кабинета мастера.
 const titles={applications:['Заявки','Входящие запросы клиентов и быстрые действия'],services:['Услуги и прайс','Редактируйте процедуры и публикуйте актуальный прайс'],bookings:['Записи','Календарь визитов и список клиентов на выбранный день'],schedule:['Моё расписание','Открывайте дни и интервалы для онлайн-записи'],'create-booking':['Записать клиента','Выберите услугу, дату и время, затем добавьте контактные данные клиента']};
 // Единая обёртка запросов к auth-api; передаёт cookie сессии, JSON и превращает HTTP-ошибки в исключения.
 async function api(path,opts={}){const r=await fetch(API+path,{credentials:'same-origin',...opts,headers:{...(opts.body?{'Content-Type':'application/json'}:{}),...(opts.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok){const e=new Error(d.error||'request_failed');e.status=r.status;e.data=d;throw e;}return d;}

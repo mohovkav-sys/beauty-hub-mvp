@@ -594,6 +594,12 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
 
   const serviceMatch = path.match(/\/master\/services\/([0-9a-f-]{36})$/i);
   if (serviceMatch && method === "DELETE") {
+    const { count, error: countError } = await db.from("bookings")
+      .select("id", { count: "exact", head: true })
+      .eq("master_id", masterId).eq("service_id", serviceMatch[1])
+      .in("status", ["pending", "confirmed"]).gte("slot_time", new Date().toISOString());
+    if (countError) throw countError;
+    if ((count || 0) > 0) return json({ error: "service_has_future_bookings", future_bookings_count: count }, 409);
     const { data, error } = await db.from("services").update({ is_active: false })
       .eq("id", serviceMatch[1]).eq("master_id", masterId)
       .select("id,is_active").maybeSingle();
@@ -604,6 +610,16 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
   if (serviceMatch && method === "POST") {
     const input = await body(req);
     if (typeof input?.is_active !== "boolean") return json({ error: "invalid_input" }, 400, headers);
+    if (input.is_active === false) {
+      const { count, error: countError } = await db.from("bookings")
+        .select("id", { count: "exact", head: true })
+        .eq("master_id", masterId).eq("service_id", serviceMatch[1])
+        .in("status", ["pending", "confirmed"]).gte("slot_time", new Date().toISOString());
+      if (countError) throw countError;
+      if ((count || 0) > 0 && input.force !== true) {
+        return json({ error: "service_has_future_bookings", future_bookings_count: count }, 409, headers);
+      }
+    }
     const { data, error } = await db.from("services").update({ is_active: input.is_active })
       .eq("id", serviceMatch[1]).eq("master_id", masterId)
       .select("id,is_active").maybeSingle();

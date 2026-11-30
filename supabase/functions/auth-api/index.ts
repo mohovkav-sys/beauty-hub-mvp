@@ -252,7 +252,7 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
         "Клиент: " + (notice.client?.full_name || "Клиент"),
         "Телефон: " + (notice.client?.phone || "не указан"),
         "Услуга: " + (notice.service?.title || "Услуга"),
-      ].join("\\n");
+      ].join("\n");
       await notifyTelegram(input.master_id, message);
     }
     return json({ ok: true, booking_id: data, status: "pending" }, 201, headers);
@@ -531,7 +531,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
   }
 
   // История услуг клиента видна мастеру только в рамках его собственных завершённых/прошлых записей.
-  const clientHistoryMatch = path.match(/\\/master\\/clients\\/([0-9a-f-]{36})\\/history$/i);
+  const clientHistoryMatch = path.match(/\/master\/clients\/([0-9a-f-]{36})\/history$/i);
   if (clientHistoryMatch && method === "GET") {
     const clientId = clientHistoryMatch[1];
     const { data: client, error: clientError } = await db.from("users")

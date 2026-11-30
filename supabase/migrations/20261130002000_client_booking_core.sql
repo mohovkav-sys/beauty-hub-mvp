@@ -96,6 +96,7 @@ create index if not exists master_schedule_overrides_master_date_idx
 create index if not exists booking_change_requests_booking_idx
   on public.booking_change_requests(booking_id, created_at desc);
 
+-- Получает эффективное рабочее окно мастера на дату: индивидуальное исключение имеет приоритет над недельным шаблоном.
 create or replace function private.bh_get_master_window(p_master_id uuid, p_date date)
 returns table(is_working boolean, start_time time, end_time time, break_start time, break_end time)
 language plpgsql
@@ -118,6 +119,7 @@ begin
 end;
 $function$;
 
+-- Рассчитывает будущие свободные интервалы мастера для активной услуги с учётом часового пояса, перерыва и пересечений записей.
 create or replace function public.client_get_availability(
   p_master_id uuid,
   p_service_id uuid,
@@ -129,9 +131,9 @@ security definer
 set search_path = ''
 as $function$
 declare
-  v_duration integer;
-  v_window record;
-  v_timezone text := 'Asia/Irkutsk';
+  v_duration integer; -- Продолжительность услуги в минутах, учитываемая при проверке занятости.
+  v_window record; -- Рабочее окно мастера на целевую дату: начало, конец и перерыв.
+  v_timezone text := 'Asia/Irkutsk'; -- Часовой пояс расчёта; в последующей миграции заменён чтением профиля мастера.
 begin
   select coalesce(s.duration_max_minutes, s.duration_minutes)
     into v_duration
@@ -184,6 +186,7 @@ begin
 end;
 $function$;
 
+-- Атомарно проверяет клиента, мастера, услугу, рабочее окно и пересечения, затем создаёт заявку со статусом pending.
 create or replace function public.client_create_booking(
   p_client_id uuid,
   p_master_id uuid,
@@ -196,12 +199,12 @@ security definer
 set search_path = ''
 as $function$
 declare
-  v_duration integer;
-  v_date date;
-  v_local_start timestamp;
-  v_window record;
-  v_booking_id uuid;
-  v_timezone text := 'Asia/Irkutsk';
+  v_duration integer; -- Продолжительность услуги в минутах, учитываемая при проверке занятости.
+  v_date date; -- Локальная календарная дата выбранного момента в часовом поясе мастера.
+  v_local_start timestamp; -- Локальное дата-время слота без часового смещения.
+  v_window record; -- Рабочее окно мастера на целевую дату: начало, конец и перерыв.
+  v_booking_id uuid; -- ID созданной записи, возвращаемый вызывающему API.
+  v_timezone text := 'Asia/Irkutsk'; -- Часовой пояс расчёта; в последующей миграции заменён чтением профиля мастера.
 begin
   if not exists (select 1 from public.users u where u.id=p_client_id and u.role='client') then
     raise exception 'client_not_found';
@@ -262,6 +265,7 @@ begin
 end;
 $function$;
 
+-- Проверяет принадлежность записи клиенту и трёхчасовое окно, отменяет запись и открытые запросы переноса.
 create or replace function public.client_cancel_booking(
   p_client_id uuid,
   p_booking_id uuid
@@ -272,7 +276,7 @@ security definer
 set search_path = ''
 as $function$
 declare
-  v_booking public.bookings%rowtype;
+  v_booking public.bookings%rowtype; -- Полная строка записи, принадлежащей клиенту.
 begin
   select * into v_booking
   from public.bookings b
@@ -295,6 +299,7 @@ begin
 end;
 $function$;
 
+-- Проверяет возможность переноса записи клиента и создаёт ожидающий решения мастера запрос нового времени.
 create or replace function public.client_request_reschedule(
   p_client_id uuid,
   p_booking_id uuid,
@@ -306,13 +311,13 @@ security definer
 set search_path = ''
 as $function$
 declare
-  v_booking public.bookings%rowtype;
-  v_duration integer;
-  v_local_start timestamp;
-  v_date date;
-  v_window record;
-  v_request_id uuid;
-  v_timezone text := 'Asia/Irkutsk';
+  v_booking public.bookings%rowtype; -- Полная строка записи, принадлежащей клиенту.
+  v_duration integer; -- Продолжительность услуги в минутах, учитываемая при проверке занятости.
+  v_local_start timestamp; -- Локальное дата-время слота без часового смещения.
+  v_date date; -- Локальная календарная дата выбранного момента в часовом поясе мастера.
+  v_window record; -- Рабочее окно мастера на целевую дату: начало, конец и перерыв.
+  v_request_id uuid; -- ID созданного запроса переноса.
+  v_timezone text := 'Asia/Irkutsk'; -- Часовой пояс расчёта; в последующей миграции заменён чтением профиля мастера.
 begin
   select * into v_booking
   from public.bookings b

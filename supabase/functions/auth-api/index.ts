@@ -370,6 +370,24 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
   }
 
 
+
+  const changeResolveMatch = path.match(/\/master\/change-requests\/([0-9a-f-]{36})\/resolve$/i);
+  if (changeResolveMatch && method === "POST") {
+    const input = await body(req);
+    if (typeof input?.accept !== "boolean") return json({ error: "invalid_input" }, 400, headers);
+    const { data, error } = await db.rpc("master_resolve_booking_change_request", {
+      p_master_id: masterId, p_request_id: changeResolveMatch[1], p_accept: input.accept,
+    });
+    if (error) {
+      const reason = String(error.message || "");
+      const known = ["change_request_not_found", "change_request_already_resolved", "booking_not_reschedulable",
+        "requested_time_expired", "master_not_working", "slot_outside_working_hours", "slot_overlaps_break", "slot_already_booked"];
+      const matched = known.find((item) => reason.includes(item));
+      return json({ error: matched || "change_request_failed" }, 409, headers);
+    }
+    return json({ ok: true, booking_id: data, status: input.accept ? "accepted" : "declined" }, 200, headers);
+  }
+
   if (path.endsWith("/master/bookings") && method === "POST") {
     if (!await rateLimit("master-manual-booking:" + masterId, 20, 3600)) {
       return json({ error: "rate_limited" }, 429, headers);

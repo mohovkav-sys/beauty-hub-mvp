@@ -524,7 +524,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     const url = new URL(req.url);
     const serviceId = url.searchParams.get("service_id") || "";
     const date = url.searchParams.get("date") || "";
-    if (!/^[0-9a-f-]{36}$/i.test(serviceId) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+    if (!/^[0-9a-f-]{36}$/i.test(serviceId) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return json({ error: "invalid_input" }, 400, headers);
     }
     const { data, error } = await db.rpc("client_get_availability", {

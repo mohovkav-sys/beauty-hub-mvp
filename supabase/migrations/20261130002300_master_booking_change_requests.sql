@@ -1,5 +1,6 @@
 begin;
 
+-- Мастер принимает или отклоняет запрос переноса; при принятии транзакционно проверяются расписание и конфликты, затем обновляется запись.
 create or replace function public.master_resolve_booking_change_request(
   p_master_id uuid,
   p_request_id uuid,
@@ -11,13 +12,13 @@ security definer
 set search_path = ''
 as $function$
 declare
-  v_request public.booking_change_requests%rowtype;
-  v_booking public.bookings%rowtype;
-  v_duration integer;
-  v_local_start timestamp;
-  v_date date;
-  v_window record;
-  v_timezone text;
+  v_request public.booking_change_requests%rowtype; -- Запрос переноса, связанный с записью мастера.
+  v_booking public.bookings%rowtype; -- Полная строка записи клиента, над которой выполняется операция.
+  v_duration integer; -- Продолжительность услуги в минутах для проверки занятости.
+  v_local_start timestamp; -- Локальные дата и время слота без UTC-смещения.
+  v_date date; -- Локальная календарная дата слота в часовом поясе мастера.
+  v_window record; -- Рабочее окно мастера на целевую дату.
+  v_timezone text; -- Часовой пояс мастера из профиля users.timezone.
 begin
   select r.* into v_request
   from public.booking_change_requests r

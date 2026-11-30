@@ -1,16 +1,23 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
-const INTERNAL_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET")!;
+// SUPABASE_URL — адрес проекта Supabase из серверного окружения.
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!
+// SERVICE_KEY — секретный серверный ключ с привилегиями; никогда не передавать браузеру или логам.
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+// BOT_TOKEN — токен Telegram-бота, используется только сервером для Bot API.
+const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!
+// INTERNAL_SECRET — общий секрет для аутентификации внутренних webhook-вызовов.
+const INTERNAL_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET")!
 const BOT_USERNAME = "BeautyHubAssistantBot";
+// SESSION_TTL_SECONDS — максимальный срок жизни собственной сессии в секундах (30 дней).
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+// ALLOWED_ORIGINS — точные разрешённые origin для локальной разработки и основного сайта.
 const ALLOWED_ORIGINS = new Set([
   "https://beauty-hub-mvp.vercel.app",
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ]);
+// Проверяет, разрешён ли Origin для CORS; список ограничивает сайты, которым браузер может читать ответы API.
 function isAllowedOrigin(origin: string) {
   if (ALLOWED_ORIGINS.has(origin)) return true;
   try {
@@ -30,21 +37,26 @@ const db = createClient(SUPABASE_URL, SERVICE_KEY, {
 const enc = new TextEncoder();
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 const fromHex = (value: string) => new Uint8Array((value.match(/.{2}/g) ?? []).map(x => parseInt(x, 16)));
+// Возвращает SHA-256 хеш строки; используется для хранения/поиска сессии по хешу токена.
 async function sha256(value: string) {
   return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value))));
 }
+// Создаёт HMAC-SHA-256 с серверным ключом для кодов OTP и ключей rate limit.
 async function hmac(value: string) {
   const key = await crypto.subtle.importKey("raw", enc.encode(SERVICE_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(value))));
 }
+// Генерирует криптографически стойкую случайную строку в hex-формате.
 function randomHex(bytes = 32) {
   const data = new Uint8Array(bytes);
   crypto.getRandomValues(data);
   return hex(data);
 }
+// Создаёт JSON HTTP-ответ с заданным статусом и заголовками.
 function json(data: unknown, status = 200, headers: HeadersInit = {}) {
   return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...headers } });
 }
+// Формирует CORS-заголовки для запроса с проверенного Origin.
 function cors(req: Request) {
   const origin = req.headers.get("origin") ?? "";
   const headers: Record<string, string> = {
@@ -57,15 +69,19 @@ function cors(req: Request) {
   if (isAllowedOrigin(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
+// Проверяет международный номер телефона в формате E.164.
 function phoneValid(phone: unknown): phone is string {
   return typeof phone === "string" && /^\+[1-9][0-9]{7,14}$/.test(phone);
 }
+// Ограничивает поддерживаемые каналы связи значениями telegram или max.
 function providerValid(provider: unknown): provider is "telegram" | "max" {
   return provider === "telegram" || provider === "max";
 }
+// Безопасно разбирает JSON тела запроса; возвращает null при некорректном JSON.
 async function body(req: Request) {
   try { return await req.json(); } catch { return null; }
 }
+// Отправляет сообщение через Telegram Bot API; не возвращает содержимое секретов.
 async function telegramSend(chatId: string, text: string) {
   if (!BOT_TOKEN) throw new Error("Telegram delivery is not configured");
   const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
@@ -76,6 +92,7 @@ async function telegramSend(chatId: string, text: string) {
   const result = await res.json();
   if (!res.ok || !result.ok) throw new Error("Telegram delivery failed");
 }
+// Применяет серверный лимит частоты операций по HMAC-ключу scope.
 async function rateLimit(scope: string, limit: number, seconds: number) {
   const key = await hmac(`rate|v1|${scope}`);
   const { data, error } = await db.rpc("auth_consume_rate_limit", {
@@ -84,6 +101,7 @@ async function rateLimit(scope: string, limit: number, seconds: number) {
   if (error) throw error;
   return data === true;
 }
+// Находит подтверждённый Telegram-чат пользователя и отправляет уведомление; ошибки доставки не пробрасываются.
 async function notifyTelegram(userId: string, message: string) {
   try {
     const { data, error } = await db.rpc("auth_get_user_messenger", {
@@ -96,6 +114,7 @@ async function notifyTelegram(userId: string, message: string) {
   }
 }
 
+// Извлекает cookie по имени из заголовка Cookie.
 function getCookie(req: Request, name: string) {
   const raw = req.headers.get("cookie") ?? "";
   for (const part of raw.split(";")) {
@@ -104,24 +123,29 @@ function getCookie(req: Request, name: string) {
   }
   return null;
 }
+// Формирует HttpOnly/Secure/SameSite cookie сессии и сроком жизни.
 function cookie(value: string, maxAge: number) {
   return `bh_session=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
+// Формирует заголовок немедленного удаления cookie сессии.
 function clearCookie() {
   return "bh_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
 }
+// Сравнивает секреты без раннего выхода по позиции несовпадающего символа.
 function constantTimeEqual(a: string, b: string) {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
+// Проверяет внутренний заголовок по серверному секрету.
 function internal(req: Request) {
   const supplied = req.headers.get("x-bh-internal-secret") ?? "";
   return !!INTERNAL_SECRET && constantTimeEqual(supplied, INTERNAL_SECRET);
 }
 
 
+// Проверяет cookie, хеширует токен и получает пользователя из действующей серверной сессии.
 async function sessionUser(req: Request) {
   const token = getCookie(req, "bh_session");
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
@@ -131,6 +155,7 @@ async function sessionUser(req: Request) {
   if (error) throw error;
   return Array.isArray(data) ? data[0] ?? null : null;
 }
+// Обрабатывает API клиента после проверки сессии и роли; все выборки ограничиваются ID текущего клиента.
 async function clientRoute(req: Request, path: string, headers: HeadersInit) {
   const user = await sessionUser(req);
   if (!user) return json({ error: "unauthenticated" }, 401, headers);
@@ -281,6 +306,7 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
 
 
 
+// Переводит локальные дату/время мастера в UTC ISO timestamp с учётом часового пояса.
 function localSlotIso(date: string, time: string, timezone: string) {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
@@ -301,6 +327,7 @@ function localSlotIso(date: string, time: string, timezone: string) {
   return new Date(guess).toISOString();
 }
 
+// Обрабатывает API мастера после проверки сессии/роли; операции ограничиваются ID текущего мастера.
 async function masterRoute(req: Request, path: string, headers: HeadersInit) {
   const user = await sessionUser(req);
   if (!user) return json({ error: "unauthenticated" }, 401, headers);

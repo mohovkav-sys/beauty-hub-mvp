@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#51145c">
   <meta name="description" content="Личный кабинет мастера Beauty Hub">
   <title>Кабинет мастера — Beauty Hub</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -16,6 +17,15 @@
     .duration-error-details{margin:14px 0;padding:12px;border:1px solid #f0c4c8;border-radius:10px;background:#fff8f8;color:#8e2630;font-size:12px;overflow-wrap:anywhere}
     .duration-error-details summary{cursor:pointer;font-weight:800}
     .duration-error-details p{margin:8px 0 0;white-space:pre-wrap}
+    .duration-inline-error{margin:0 0 10px;color:#c62838;font-size:13px;font-weight:800;line-height:1.4}
+    .duration-field{margin-bottom:0}
+    .duration-input-control{width:100%;min-height:43px;padding:10px 13px;border:1px solid #e4dfe6;border-radius:11px;background:#fff;color:var(--ink);font-size:14px;box-shadow:none;appearance:auto}
+    .duration-input-control.has-error{border:2px solid #d64545;border-radius:11px;background:#fffafa;box-shadow:0 0 0 3px rgba(214,69,69,.09)}
+    .duration-input-control:focus{outline:none;border-color:var(--purple-400);border-radius:11px;box-shadow:0 0 0 3px rgba(196,55,220,.1)}
+    .duration-input-control.has-error:focus{border-color:#d64545;box-shadow:0 0 0 3px rgba(214,69,69,.12)}
+    .duration-modal-actions{align-items:center;justify-content:flex-end;gap:9px}
+    .duration-confirm-prompt{margin-right:auto;color:#c62838;font-size:12px;font-weight:800}
+    @media(max-width:520px){.duration-modal-actions{justify-content:flex-end}.duration-confirm-prompt{flex:1 1 100%;margin:0 0 4px}}
     :root {
       --purple-50:#f8eef9;
       --purple-100:#f0d7f3;
@@ -705,9 +715,9 @@
   <div class="modal-backdrop" id="duration-modal" hidden>
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="duration-modal-title" style="max-width:480px">
       <div class="modal-head"><div><p class="eyebrow">Изменение записи</p><h2 id="duration-modal-title">Длительность услуги</h2><p class="modal-intro" id="duration-current"></p></div><button class="modal-close" type="button" data-close-modal aria-label="Закрыть">×</button></div>
-      <label class="field"><span>Новая длительность, минут</span><input id="duration-input" type="number" min="5" max="600" step="5" inputmode="numeric"></label>
-      <p class="field-hint" id="duration-warning" hidden></p>
-      <div class="modal-actions"><button class="btn secondary" type="button" data-close-modal>Отмена</button><button class="btn" type="button" id="duration-save">Сохранить</button><button class="btn" type="button" id="duration-force" hidden>Всё равно сохранить</button></div>
+      <p class="duration-inline-error" id="duration-warning" role="alert" hidden>Пересечение времени со следующим клиентом</p>
+      <label class="field duration-field"><span>Новая длительность, минут</span><input class="input duration-input-control" id="duration-input" type="number" min="5" max="600" step="5" inputmode="numeric" aria-describedby="duration-warning"></label>
+      <div class="modal-actions duration-modal-actions"><span class="duration-confirm-prompt" id="duration-confirm-prompt" hidden>Хотите сохранить изменения?</span><button class="btn secondary" type="button" data-close-modal>Отмена</button><button class="btn" type="button" id="duration-save">Сохранить</button><button class="btn" type="button" id="duration-force" hidden>Всё равно сохранить</button></div>
     </section>
   </div>
   <div class="modal-backdrop" id="duration-error-modal" hidden>

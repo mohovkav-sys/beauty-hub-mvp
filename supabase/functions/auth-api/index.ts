@@ -782,7 +782,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
   }
 
   // Изменяет длительность одной записи атомарно: проверка пересечений и запись конфликтов выполняются в PostgreSQL.
-  const bookingDurationMatch = path.match(/^\/master\/bookings\/([0-9a-f-]{36})\/duration$/i);
+  const bookingDurationMatch = path.match(/\/master\/bookings\/([0-9a-f-]{36})\/duration\/?$/i);
   if (bookingDurationMatch && method === "POST") {
     const input = await body(req);
     const duration = Number(input?.duration_minutes);
@@ -1004,7 +1004,11 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (origin && !isAllowedOrigin(origin)) return json({ error: "origin_not_allowed" }, 403, headers);
 
-  const path = new URL(req.url).pathname.replace(/\/$/, "");
+  // Убираем служебный префикс Supabase Functions: маршруты ниже ожидают путь от корня auth-api.
+  const path = new URL(req.url).pathname
+    // В зависимости от прокси URL может содержать как путь функции Supabase, так и исходный путь Vercel.
+    .replace(/^\/(?:functions\/v1\/auth-api|api\/auth)(?=\/|$)/, "")
+    .replace(/\/$/, "") || "/";
   try {
     if (path.includes("/master/")) return await masterRoute(req, path, headers);
     if (path.includes("/client/")) return await clientRoute(req, path, headers);
@@ -1095,11 +1099,11 @@ Deno.serve(async (req: Request) => {
 
     if (path.endsWith("/session") && req.method === "GET") {
       const token = getCookie(req, "bh_session");
-      if (!token || !/^[a-f0-9]{64}$/.test(token)) return json({ authenticated: false }, 401, headers);
+      if (!token || !/^[a-f0-9]{64}$/.test(token)) return json({ authenticated: false }, 200, headers);
       const { data, error } = await db.rpc("auth_get_session_user", { p_session_token_hash: await sha256(token) });
       if (error) throw error;
       const user = Array.isArray(data) ? data[0] : null;
-      if (!user) return json({ authenticated: false }, 401, { ...headers, "Set-Cookie": clearCookie() });
+      if (!user) return json({ authenticated: false }, 200, { ...headers, "Set-Cookie": clearCookie() });
       return json({ authenticated: true, user }, 200, headers);
     }
 

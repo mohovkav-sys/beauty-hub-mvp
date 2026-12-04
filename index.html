@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Beauty Hub — салон красоты в Ангарске. Косметология, ручной массаж, маникюр, стрижки и укладки.">
   <title>Beauty Hub — салон красоты в Ангарске</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   
   <style>
     :root {
@@ -431,13 +432,17 @@
     .auth-modal { width: min(100%, 490px); position: relative; padding: 36px; border-radius: 26px; background: #fff; box-shadow: 0 25px 80px rgba(30,8,35,.25); }
     .auth-modal h2 { margin: 0 40px 8px 0; font-size: 30px; letter-spacing: -.05em; }
     .auth-modal > p { margin: 0 0 22px; color: var(--muted); font-size: 13px; }
-    .auth-actions { display: grid; gap: 10px; margin-top: 14px; }
-    .auth-actions .button { width: 100%; }
+    .auth-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+    .auth-actions .button { width: 100%; min-width: 0; padding-inline: 12px; font-size: 13px; line-height: 1.25; }
     .auth-status { margin-top: 16px; padding: 13px 15px; border-radius: 12px; background: var(--purple-50); color: var(--purple-800); font-size: 12px; line-height: 1.55; }
     .auth-status.error { background: #fff1f1; color: #9c2525; }
     .auth-resend { display:block; width:100%; margin:12px auto 0; padding:4px 8px; border:0; background:transparent; color:var(--purple-800); font:inherit; font-size:13px; text-align:center; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
     .auth-resend:disabled { color:var(--muted); text-decoration:none; cursor:default; }
     .auth-link { display: inline-flex; margin-top: 10px; color: var(--purple-700); font-weight: 800; text-decoration: underline; }
+    .auth-phone-field { display:flex; align-items:center; min-height:52px; border:1px solid #e4dfe6; border-radius:11px; background:#fff; overflow:hidden; }
+    .auth-phone-prefix { flex:0 0 auto; padding:0 0 0 16px; color:#777; font-size:16px; font-weight:700; }
+    .auth-phone-field input { min-width:0; width:100%; min-height:50px; padding:0 16px 0 8px; border:0; outline:0; box-shadow:none; font:inherit; font-size:16px; }
+    .auth-phone-field:focus-within { border-color:var(--purple-400); box-shadow:0 0 0 3px rgba(196,55,220,.1); }
     .auth-code { margin-top: 14px; }
     .auth-code input { width: 100%; min-height: 52px; padding: 0 16px; border: 1px solid #e4dfe6; border-radius: 11px; font-size: 22px; font-weight: 800; letter-spacing: .3em; text-align: center; }
     .auth-code input:focus { outline: none; border-color: var(--purple-400); box-shadow: 0 0 0 3px rgba(196,55,220,.1); }
@@ -447,6 +452,9 @@
     @media (max-width: 700px) {
       .auth-modal { padding: 28px 21px; border-radius: 22px; }
       .auth-modal h2 { font-size: 26px; }
+    }
+    @media (max-width: 430px) {
+      .auth-actions { grid-template-columns: 1fr; }
     }
 
   </style>
@@ -536,7 +544,10 @@
       <div id="auth-login-panel">
         <div class="form-field">
           <label for="auth-phone">Номер телефона</label>
-          <input id="auth-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 900 000-00-00">
+          <div class="auth-phone-field">
+            <span class="auth-phone-prefix" aria-hidden="true">+7</span>
+            <input id="auth-phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" pattern="[0-9]{10}" aria-label="10 цифр номера телефона после кода +7" placeholder="900 000-00-00">
+          </div>
         </div>
         <div class="auth-code" id="auth-code-panel" hidden>
           <div class="form-field">
@@ -726,6 +737,13 @@
         if (digits.length === 10) return "+7" + digits;
         return null;
       }
+
+      // В поле вводятся только 10 цифр; код страны +7 показан отдельно и неизменяем.
+      phoneInput.addEventListener("input", () => {
+        let digits = phoneInput.value.replace(/\D/g, "");
+        if (digits.length === 11 && (digits.startsWith("7") || digits.startsWith("8"))) digits = digits.slice(1);
+        phoneInput.value = digits.slice(0, 10);
+      });
 
       // Выполняет запрос к API авторизации; разбирает JSON-ответ и поднимает ошибку при неуспешном HTTP-статусе.
       async function request(path, payload) {

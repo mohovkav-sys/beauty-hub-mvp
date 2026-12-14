@@ -1,0 +1,442 @@
+.bh-flow-modal {
+    width: 100%;
+    max-width: 460px;
+    background: #ffffff;
+    color: #1c1b1f;
+    border-radius: 28px;
+    padding: 24px 24px 26px;
+    box-shadow: 0 20px 50px rgba(34, 14, 42, 0.14);
+    position: relative;
+  }
+  
+  .bh-flow-modal.is-wide {
+    max-width: 680px;
+  }
+  
+  .bh-flow-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 32px;
+    margin-bottom: 12px;
+  }
+  
+  .bh-flow-back {
+    border: 0;
+    background: transparent;
+    color: #76747a;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  
+  .bh-flow-back:hover {
+    color: #9d1cb2;
+  }
+  
+  .bh-flow-dots {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+  }
+  
+  .bh-flow-dots span {
+    width: 22px;
+    height: 4px;
+    border-radius: 99px;
+    background: #e9e4ec;
+    transition: background 0.2s;
+  }
+  
+  .bh-flow-dots span.is-active {
+    background: #9d1cb2;
+  }
+  
+  .bh-flow-close {
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #76747a;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  
+  .bh-flow-close:hover {
+    background: #f5e6f8;
+    color: #741587;
+  }
+  
+  .bh-flow-title {
+    margin: 0 0 6px;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #1c1b1f;
+  }
+  
+  .bh-flow-subtitle {
+    margin: 0 0 20px;
+    font-size: 14px;
+    color: #76747a;
+  }
+  
+  .bh-flow-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  
+  .bh-flow-input,
+  .bh-flow-select,
+  .bh-flow-trigger {
+    width: 100%;
+    height: 54px;
+    border-radius: 18px;
+    border: 1.5px solid #c852db;
+    background: #ffffff;
+    padding: 0 18px;
+    font-size: 17px;
+    color: #1c1b1f;
+    outline: none;
+    font-family: inherit;
+  }
+  
+  .bh-flow-input:focus,
+  .bh-flow-select:focus,
+  .bh-flow-trigger:focus {
+    border-color: #9d1cb2;
+    box-shadow: 0 0 0 4px rgba(157, 28, 178, 0.12);
+  }
+  
+  .bh-flow-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    cursor: pointer;
+  }
+  
+  .bh-flow-trigger .is-placeholder {
+    color: #555259;
+  }
+  
+  .bh-flow-trigger .bh-chevron {
+    color: #9d1cb2;
+    font-size: 14px;
+  }
+  
+  .bh-flow-primary {
+    width: 100%;
+    height: 56px;
+    margin-top: 20px;
+    border: 0;
+    border-radius: 999px;
+    background: #9d1cb2;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  
+  .bh-flow-primary:hover {
+    background: #741587;
+  }
+  
+  .bh-flow-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  
+  .bh-flow-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  
+  .bh-flow-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #f5e6f8;
+    color: #741587;
+    font-size: 13px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  
+  .bh-flow-head h3 {
+    margin: 0 0 4px;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  
+  .bh-flow-head p {
+    margin: 0;
+    font-size: 14px;
+    color: #76747a;
+  }
+  
+  .bh-flow-cal-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  
+  .bh-flow-cal-month {
+    font-size: 17px;
+    font-weight: 700;
+  }
+  
+  .bh-flow-cal-arrows {
+    display: flex;
+    gap: 8px;
+  }
+  
+  .bh-flow-arrow {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid #ead8ee;
+    background: #ffffff;
+    color: #9d1cb2;
+    cursor: pointer;
+    font-size: 15px;
+    display: grid;
+    place-items: center;
+  }
+  
+  .bh-flow-weekdays,
+  .bh-flow-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+  }
+  
+  .bh-flow-weekdays {
+    margin-bottom: 8px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #76747a;
+  }
+  
+  .bh-flow-day {
+    border-radius: 16px;
+    padding: 10px 4px;
+    border: 1.5px solid #b8e8c6;
+    background: #f1fbf4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  
+  .bh-flow-day .d-wd { font-size: 12px; color: #76747a; }
+  .bh-flow-day .d-num { font-size: 18px; font-weight: 700; color: #1c1b1f; }
+  .bh-flow-day .d-st { font-size: 10px; font-weight: 600; color: #2e8b57; }
+  
+  .bh-flow-day.is-selected {
+    background: #741587;
+    border-color: #741587;
+  }
+  
+  .bh-flow-day.is-selected .d-wd,
+  .bh-flow-day.is-selected .d-num,
+  .bh-flow-day.is-selected .d-st {
+    color: #ffffff;
+  }
+  
+  .bh-flow-day.is-disabled {
+    background: #f5f4f6;
+    border-color: #e6e3e8;
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+  
+  .bh-flow-day.is-disabled .d-st { color: #9a969e; }
+  
+  .bh-flow-legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 14px;
+    font-size: 12px;
+    color: #76747a;
+  }
+  
+  .bh-flow-legend i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #1ea962;
+    margin-right: 5px;
+  }
+  
+  .bh-flow-time-group { margin-bottom: 14px; }
+  .bh-flow-time-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #76747a;
+    margin-bottom: 8px;
+  }
+  
+  .bh-flow-time-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  
+  .bh-flow-slot {
+    height: 44px;
+    border-radius: 14px;
+    border: 1.5px solid #ece8ef;
+    background: #ffffff;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1c1b1f;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  
+  .bh-flow-slot.is-selected {
+    background: #f5e6f8;
+    border-color: #c852db;
+    color: #741587;
+  }
+  
+  .bh-flow-sum-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 18px 0;
+    font-size: 16px;
+  }
+  
+  .bh-flow-sum-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  
+  .bh-flow-sum-pills {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 16px 0 18px;
+  }
+  
+  .bh-flow-sum-pill {
+    background: #df9fe9;
+    color: #1f1224;
+    border-radius: 12px;
+    padding: 11px 12px;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 500;
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  
+  .bh-flow-sum-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-top: 12px;
+    border-top: 1px solid #f0edf2;
+  }
+  
+  .bh-flow-sum-total strong { font-size: 24px; }
+  
+  .bh-flow-cancel-note {
+    margin: 12px 0 0;
+    text-align: center;
+    font-size: 13px;
+    color: #76747a;
+  }
+  
+  .bh-flow-conflict {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: #fff5f6;
+    border: 1.5px solid #f3b8c0;
+    color: #6e1926;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  
+  .bh-flow-conflict-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  
+  .bh-flow-chip {
+    border: 1.5px solid #c852db;
+    background: #ffffff;
+    color: #741587;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  
+  .bh-flow-chip.is-accent {
+    background: #9d1cb2;
+    border-color: #9d1cb2;
+    color: #ffffff;
+  }
+  
+  .bh-flow-done {
+    text-align: center;
+    padding: 6px 4px 2px;
+  }
+  
+  .bh-flow-done-icon {
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: #f1fbf4;
+    color: #2e8b57;
+    font-size: 26px;
+    display: grid;
+    place-items: center;
+  }
+  
+  .bh-flow-lk-note {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #f5e6f8;
+    color: #741587;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  
+  .bh-flow-error {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #b91c1c;
+  }

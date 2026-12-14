@@ -174,6 +174,287 @@ async function sessionUser(req: Request) {
   if (error) throw error;
   return Array.isArray(data) ? data[0] ?? null : null;
 }
+// Публичные маршруты каталога и гостевой записи — доступны без клиентской сессии.
+async function publicRoute(req: Request, path: string, headers: HeadersInit) {
+// Публичный каталог активных услуг и мастеров без утечки телефонов и служебных полей
+if (path.endsWith("/public/services") && req.method === "GET") {
+  const { data, error } = await db
+    .from("services")
+    .select("id,title,price,duration_minutes,duration_max_minutes,description,direction,image_url,master_id,users!services_master_id_fkey(id,full_name,specialization,avatar_url,bio,timezone,role)")
+    .eq("is_active", true)
+    .order("title");
+  if (error) throw error;
+
+  const services = (data ?? [])
+    .filter((row: any) => row?.users && row.users.role === "master")
+    .map((row: any) => ({
+      id: row.id,
+      title: row.title,
+      price: row.price,
+      duration_minutes: row.duration_minutes,
+      duration_max_minutes: row.duration_max_minutes,
+      description: row.description ?? null,
+      direction: row.direction ?? null,
+      image_url: row.image_url ?? null,
+      master_id: row.master_id,
+      users: {
+        id: row.users.id,
+        full_name: row.users.full_name,
+        specialization: row.users.specialization ?? null,
+        avatar_url: row.users.avatar_url ?? null,
+        bio: row.users.bio ?? null,
+        timezone: row.users.timezone ?? null,
+      },
+    }));
+
+  return json({ services }, 200, headers);
+}
+
+// Публичная проверка доступных слотов по мастеру, услуге и дате (YYYY-MM-DD в таймзоне мастера)
+if (path.endsWith("/public/availability") && req.method === "GET") {
+  const url = new URL(req.url);
+  const masterId = url.searchParams.get("master_id") || "";
+  const serviceId = url.searchParams.get("service_id") || "";
+  const date = url.searchParams.get("date") || "";
+  if (!/^[0-9a-f-]{36}$/i.test(masterId) || !/^[0-9a-f-]{36}$/i.test(serviceId) || !validDateKey(date)) {
+    return json({ error: "invalid_input" }, 400, headers);
+  }
+  if (!await rateLimit(`public-availability:${masterId}:${date}`, 120, 900)) {
+    return json({ error: "rate_limited" }, 429, headers);
+  }
+
+  const { data: service, error: serviceError } = await db
+    .from("services")
+    .select("id,master_id,duration_minutes,duration_max_minutes")
+    .eq("id", serviceId)
+    .eq("master_id", masterId)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (serviceError) throw serviceError;
+  if (!service) return json({ error: "service_not_available" }, 404, headers);
+
+  const { data: masterProfile, error: masterError } = await db
+    .from("users")
+    .select("id,role,timezone")
+    .eq("id", masterId)
+    .eq("role", "master")
+    .maybeSingle();
+  if (masterError) throw masterError;
+  if (!masterProfile) return json({ error: "master_not_found" }, 404, headers);
+
+  const tz = masterProfile.timezone || "Asia/Irkutsk";
+  const durationMs = Number(service.duration_max_minutes ?? service.duration_minutes ?? 30) * 60000;
+
+  // Берём базовые слоты из RPC при наличии и фильтруем по bookings + guest_bookings
+  let candidateSlots: string[] = [];
+  const { data: rpcSlots, error: rpcError } = await db.rpc("client_get_availability", {
+    p_master_id: masterId,
+    p_service_id: serviceId,
+    p_date: date,
+  });
+  if (!rpcError && Array.isArray(rpcSlots)) {
+    candidateSlots = rpcSlots
+      .map((item: { slot_time?: string } | string) => typeof item === "string" ? item : item?.slot_time || "")
+      .filter(Boolean);
+  }
+
+  const dayStartIso = localSlotIso(date, "00:00", tz);
+  const [y, m, d] = date.split("-").map(Number);
+  const nextDateKey = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  const dayEndIso = localSlotIso(nextDateKey, "00:00", tz);
+
+  const [{ data: activeBookings, error: bErr }, { data: activeGuestBookings, error: gErr }] = await Promise.all([
+    db.from("bookings")
+      .select("slot_time,duration_minutes,service:services(duration_minutes,duration_max_minutes)")
+      .eq("master_id", masterId)
+      .in("status", ["pending", "confirmed"])
+      .gte("slot_time", dayStartIso)
+      .lt("slot_time", dayEndIso),
+    db.from("guest_bookings")
+      .select("slot_time,duration_minutes,service:services(duration_minutes,duration_max_minutes)")
+      .eq("master_id", masterId)
+      .in("status", ["pending", "confirmed"])
+      .gte("slot_time", dayStartIso)
+      .lt("slot_time", dayEndIso),
+  ]);
+  if (bErr) throw bErr;
+  if (gErr) throw gErr;
+
+  const busyIntervals = [...(activeBookings ?? []), ...(activeGuestBookings ?? [])].map((row: any) => {
+    const start = new Date(row.slot_time).getTime();
+    const durMin = Number(row.duration_minutes ?? row.service?.duration_max_minutes ?? row.service?.duration_minutes ?? 30);
+    return { start, end: start + durMin * 60000 };
+  });
+
+  const nowMs = Date.now();
+  const freeSlots = candidateSlots.filter((iso) => {
+    const start = new Date(iso).getTime();
+    if (!Number.isFinite(start) || start <= nowMs) return false;
+    const end = start + durationMs;
+    return !busyIntervals.some((b) => start < b.end && end > b.start);
+  });
+
+  return json({ slots: freeSlots, timezone: tz }, 200, headers);
+}
+
+// Публичная гостевая запись без регистрации в users -> запись в guest_bookings со статусом pending
+if (path.endsWith("/public/bookings") && req.method === "POST") {
+  const input = await body(req);
+  const fullName = typeof input?.full_name === "string" ? input.full_name.trim() : "";
+  const phone = typeof input?.phone === "string" ? input.phone.trim() : "";
+  const masterId = typeof input?.master_id === "string" ? input.master_id : "";
+  const serviceId = typeof input?.service_id === "string" ? input.service_id : "";
+  const date = typeof input?.date === "string" ? input.date : "";
+  const time = typeof input?.time === "string" ? input.time : "";
+
+  if (!fullName || fullName.length > 120 || !phoneValid(phone) ||
+      !/^[0-9a-f-]{36}$/i.test(masterId) || !/^[0-9a-f-]{36}$/i.test(serviceId) ||
+      !validDateKey(date) || !validClock(time)) {
+    return json({ error: "invalid_input" }, 400, headers);
+  }
+
+  if (!await rateLimit(`public-booking:${phone}:${masterId}`, 10, 3600)) {
+    return json({ error: "rate_limited" }, 429, headers);
+  }
+
+  const { data: service, error: serviceError } = await db
+    .from("services")
+    .select("id,title,price,duration_minutes,duration_max_minutes,master_id")
+    .eq("id", serviceId)
+    .eq("master_id", masterId)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (serviceError) throw serviceError;
+  if (!service) return json({ error: "service_not_available" }, 409, headers);
+
+  const { data: masterProfile, error: masterError } = await db
+    .from("users")
+    .select("id,full_name,role,timezone")
+    .eq("id", masterId)
+    .eq("role", "master")
+    .maybeSingle();
+  if (masterError) throw masterError;
+  if (!masterProfile) return json({ error: "master_not_found" }, 404, headers);
+
+  const tz = masterProfile.timezone || "Asia/Irkutsk";
+  const slotIso = localSlotIso(date, time, tz);
+  const startMs = new Date(slotIso).getTime();
+  const durationMin = Number(service.duration_max_minutes ?? service.duration_minutes ?? 30);
+  const endMs = startMs + durationMin * 60000;
+
+  if (!Number.isFinite(startMs) || startMs <= Date.now()) {
+    return json({ error: "slot_in_past" }, 409, headers);
+  }
+
+  // Проверка перекрёстной записи по bookings и guest_bookings на выбранную дату
+  const dayStartIso = localSlotIso(date, "00:00", tz);
+  const [y, m, d] = date.split("-").map(Number);
+  const nextDateKey = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  const dayEndIso = localSlotIso(nextDateKey, "00:00", tz);
+
+  const [{ data: activeBookings, error: bErr }, { data: activeGuestBookings, error: gErr }] = await Promise.all([
+    db.from("bookings")
+      .select("slot_time,duration_minutes,service:services(duration_minutes,duration_max_minutes)")
+      .eq("master_id", masterId)
+      .in("status", ["pending", "confirmed"])
+      .gte("slot_time", dayStartIso)
+      .lt("slot_time", dayEndIso),
+    db.from("guest_bookings")
+      .select("slot_time,duration_minutes,service:services(duration_minutes,duration_max_minutes)")
+      .eq("master_id", masterId)
+      .in("status", ["pending", "confirmed"])
+      .gte("slot_time", dayStartIso)
+      .lt("slot_time", dayEndIso),
+  ]);
+  if (bErr) throw bErr;
+  if (gErr) throw gErr;
+
+  const busyIntervals = [...(activeBookings ?? []), ...(activeGuestBookings ?? [])].map((row: any) => {
+    const s = new Date(row.slot_time).getTime();
+    const dur = Number(row.duration_minutes ?? row.service?.duration_max_minutes ?? row.service?.duration_minutes ?? 30);
+    return { start: s, end: s + dur * 60000 };
+  });
+
+  const hasOverlap = busyIntervals.some((b) => startMs < b.end && endMs > b.start);
+  if (hasOverlap) {
+    // Ищем ближайшее свободное время у этого мастера на эту дату (с шагом 30 минут в рамках дня)
+    const timeFormatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    const candidateClocks: string[] = [];
+    for (let mins = 8 * 60; mins <= 21 * 60; mins += 30) {
+      const hh = String(Math.floor(mins / 60)).padStart(2, "0");
+      const mm = String(mins % 60).padStart(2, "0");
+      candidateClocks.push(`${hh}:${mm}`);
+    }
+    const freeClocks = candidateClocks
+      .map((hhmm) => {
+        const cIso = localSlotIso(date, hhmm, tz);
+        const cStart = new Date(cIso).getTime();
+        const cEnd = cStart + durationMin * 60000;
+        const free = cStart > Date.now() && !busyIntervals.some((b) => cStart < b.end && cEnd > b.start);
+        return { hhmm, cStart, free };
+      })
+      .filter((item) => item.free);
+
+    const afterSelected = freeClocks.find((item) => item.cStart >= startMs);
+    const nearestSlot = (afterSelected || freeClocks[0])?.hhmm ?? null;
+
+    return json({
+      error: "slot_already_booked",
+      nearest_slot: nearestSlot,
+      date,
+      master_name: masterProfile.full_name || "Мастер",
+    }, 409, headers);
+  }
+
+  // Не создаём запись в users — сохраняем заявку в guest_bookings со статусом pending
+  const { data: created, error: insertError } = await db
+    .from("guest_bookings")
+    .insert({
+      guest_full_name: fullName,
+      guest_phone: phone,
+      master_id: masterId,
+      service_id: serviceId,
+      slot_time: slotIso,
+      status: "pending",
+      duration_minutes: durationMin,
+      service_title_snapshot: service.title,
+      price_snapshot: service.price,
+      requires_lk_for_notifications: true,
+    })
+    .select("id,status,slot_time,requires_lk_for_notifications")
+    .single();
+  if (insertError) throw insertError;
+
+  const whenLabel = new Intl.DateTimeFormat("ru-RU", {
+    timeZone: tz, dateStyle: "long", timeStyle: "short",
+  }).format(new Date(slotIso));
+
+  await notifyTelegram(
+    masterId,
+    [
+      "Новая гостевая заявка в Beauty Hub!",
+      "Время: " + whenLabel,
+      "Гость: " + fullName,
+      "Телефон: " + phone,
+      "Услуга: " + service.title,
+      "Статус: ожидает подтверждения мастером.",
+    ].join("\n")
+  );
+
+  return json({
+    ok: true,
+    booking_id: created.id,
+    status: created.status,
+    slot_time: created.slot_time,
+    requires_lk_for_notifications: true,
+    message: "Заявка отправлена, Ожидайте подтверждение заявки мастром.",
+  }, 201, headers);
+}
+  return json({ error: "not_found" }, 404, headers);
+}
+
 // Обрабатывает API клиента после проверки сессии и роли; все выборки ограничиваются ID текущего клиента.
 async function clientRoute(req: Request, path: string, headers: HeadersInit) {
   const user = await sessionUser(req);
@@ -190,11 +471,28 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
   }
 
   if (path.endsWith("/client/bookings") && method === "GET") {
-    const { data, error } = await db.from("bookings")
-      .select("id,client_id,master_id,service_id,slot_time,status,created_at,duration_minutes,services(title,price,duration_minutes,duration_max_minutes),users!bookings_master_id_fkey(id,full_name,specialization,avatar_url)")
-      .eq("client_id", user.public_user_id)
+    const clientId = user?.public_user_id ?? user?.id;
+    if (!clientId) {
+      return json({ error: "unauthorized" }, 401, headers);
+    }
+  
+    const url = new URL(req.url);
+    const fromIso = url.searchParams.get("from");
+    const toIso = url.searchParams.get("to");
+  
+    // Сверьте название таблицы и колонки клиента с вашей схемой (например, bookings / client_id)
+    let query = db
+      .from("bookings")
+      .select("*")
+      .eq("client_id", clientId)
       .order("slot_time", { ascending: false });
+  
+    if (fromIso) query = query.gte("slot_time", fromIso);
+    if (toIso) query = query.lte("slot_time", toIso);
+  
+    const { data, error } = await query;
     if (error) throw error;
+  
     return json({ bookings: data ?? [] }, 200, headers);
   }
 
@@ -246,7 +544,49 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
     if (error) throw error;
     return json({ slots: data ?? [] }, 200, headers);
   }
-
+  if (path.endsWith("/login/password") && method === "POST") {
+    const input = await body(req);
+    const phone = typeof input?.phone === "string" ? input.phone.trim() : "";
+    const password = typeof input?.password === "string" ? input.password : "";
+  
+    if (!phoneValid(phone) || !password) {
+      return json({ error: "invalid_input" }, 400, headers);
+    }
+  
+    if (!await rateLimit("login-password:" + phone, 10, 900)) {
+      return json({ error: "rate_limited" }, 429, headers);
+    }
+  
+    // Сверьте имена полей пароля/хеша в вашей таблице users (например, password_hash)
+    const { data: account, error } = await db
+      .from("users")
+      .select("id,role,full_name,phone,password_hash")
+      .eq("phone", phone)
+      .maybeSingle();
+    if (error) throw error;
+  
+    // Замените verifyPassword(password, account.password_hash) на вашу реальную функцию проверки пароля в index_2.ts
+    if (!account || !account.password_hash || !(await verifyPassword(password, account.password_hash))) {
+      return json({ error: "invalid_credentials" }, 401, headers);
+    }
+  
+    // Замените createSessionForUser(account.id, req, headers) на ваш реальный хелпер создания сессии в index_2.ts
+    const sessionHeaders = await createSessionForUser(account.id, req, headers);
+  
+    return json(
+      {
+        ok: true,
+        user: {
+          id: account.id,
+          role: account.role,
+          full_name: account.full_name,
+          phone: account.phone,
+        },
+      },
+      200,
+      sessionHeaders
+    );
+  }
   if (path.endsWith("/client/bookings") && method === "POST") {
     if (!await rateLimit(`booking:${user.public_user_id}`, 8, 3600)) return json({ error: "rate_limited" }, 429, headers);
     const input = await body(req);
@@ -275,7 +615,7 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
       .eq("id", data).single();
     if (noticeError) throw noticeError;
     if (notice) {
-      const zone = notice.master?.timezone || "Europe/Moscow";
+      const zone = notice.master?.timezone || "Asia/Irkutsk";
       const when = new Intl.DateTimeFormat("ru-RU", {
         timeZone: zone, dateStyle: "long", timeStyle: "short",
       }).format(new Date(notice.slot_time));
@@ -374,7 +714,6 @@ async function clientRoute(req: Request, path: string, headers: HeadersInit) {
     if (error) throw error;
     return json({ ok: true, profile: data }, 200, headers);
   }
-
   return json({ error: "not_found" }, 404, headers);
 }
 
@@ -414,7 +753,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     const { data: masterProfile, error: masterProfileError } = await db.from("users")
       .select("timezone").eq("id", masterId).single();
     if (masterProfileError) throw masterProfileError;
-    const timezone = masterProfile?.timezone || "Europe/Moscow";
+    const timezone = masterProfile?.timezone || "Asia/Irkutsk";
     let query = db.from("bookings")
       .select("id,slot_time,duration_minutes,client:users!bookings_client_id_fkey(full_name),service:services!bookings_service_id_fkey(title,duration_minutes,duration_max_minutes)")
       .eq("master_id", masterId).in("status", ["pending", "confirmed"])
@@ -682,7 +1021,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     const { data: masterProfile } = await db.from("users").select("timezone").eq("id", masterId).single();
     if (changedBooking) {
       const when = new Intl.DateTimeFormat("ru-RU", {
-        timeZone: masterProfile?.timezone || "Europe/Moscow", dateStyle: "long", timeStyle: "short",
+        timeZone: masterProfile?.timezone || "Asia/Irkutsk", dateStyle: "long", timeStyle: "short",
       }).format(new Date(changedBooking.slot_time));
       await notifyTelegram(changedBooking.client_id, input.accept
         ? "Мастер подтвердил перенос записи. " + (changedBooking.service?.title || "") + " — " + when + "."
@@ -705,27 +1044,54 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
         !/^[0-9a-f-]{36}$/i.test(serviceId) || !validDateKey(date) || !validClock(time)) {
       return json({ error: "invalid_input" }, 400, headers);
     }
+
     const { data: service, error: serviceError } = await db.from("services")
-      .select("id,title").eq("id", serviceId).eq("master_id", masterId).eq("is_active", true).maybeSingle();
+      .select("id,title,price,duration_minutes,duration_max_minutes")
+      .eq("id", serviceId).eq("master_id", masterId).eq("is_active", true).maybeSingle();
     if (serviceError) throw serviceError;
     if (!service) return json({ error: "service_not_available" }, 409, headers);
-    let { data: client, error: clientError } = await db.from("users")
+
+    const { data: client, error: clientError } = await db.from("users")
       .select("id,role").eq("phone", phone).maybeSingle();
     if (clientError) throw clientError;
-    if (client && client.role !== "client") return json({ error: "phone_belongs_to_non_client" }, 409, headers);
-    if (!client) {
-      const created = await db.from("users").insert({ full_name: fullName, phone, role: "client" })
-        .select("id,role").single();
-      if (created.error) {
-        const retry = await db.from("users").select("id,role").eq("phone", phone).maybeSingle();
-        if (retry.error || !retry.data || retry.data.role !== "client") throw created.error;
-        client = retry.data;
-      } else client = created.data;
+    if (client && client.role !== "client") {
+      return json({ error: "phone_belongs_to_non_client" }, 409, headers);
     }
+
     const { data: profile, error: profileError } = await db.from("users")
       .select("timezone").eq("id", masterId).single();
     if (profileError) throw profileError;
-    const slotTime = localSlotIso(date, time, profile.timezone || "Europe/Moscow");
+    const slotTime = localSlotIso(date, time, profile.timezone || "Asia/Irkutsk");
+
+    // Если клиента ещё нет в users — не создаём аккаунт, а сохраняем гостевую запись.
+    if (!client) {
+      const duration = Number(service.duration_max_minutes ?? service.duration_minutes ?? 30);
+      const { data: guestBooking, error: guestError } = await db.from("guest_bookings")
+        .insert({
+          guest_full_name: fullName,
+          guest_phone: phone,
+          master_id: masterId,
+          service_id: serviceId,
+          slot_time: slotTime,
+          status: "confirmed",
+          duration_minutes: duration,
+          service_title_snapshot: service.title,
+          price_snapshot: service.price,
+          requires_lk_for_notifications: true,
+        })
+        .select("id,status,requires_lk_for_notifications")
+        .single();
+      if (guestError) throw guestError;
+
+      return json({
+        ok: true,
+        booking_id: guestBooking.id,
+        status: guestBooking.status,
+        guest_booking: true,
+        requires_lk_for_notifications: true,
+      }, 201, headers);
+    }
+
     const { data: bookingId, error: bookingError } = await db.rpc("client_create_booking", {
       p_client_id: client.id, p_master_id: masterId, p_service_id: serviceId, p_slot_time: slotTime,
     });
@@ -735,11 +1101,23 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       const matched = known.find((item) => reason.includes(item));
       return json({ error: matched || "booking_creation_failed" }, 409, headers);
     }
+
     const { error: confirmError } = await db.from("bookings").update({ status: "confirmed" })
       .eq("id", bookingId).eq("master_id", masterId).eq("status", "pending");
     if (confirmError) throw confirmError;
-    await notifyTelegram(client.id, "Мастер записал вас на услугу «" + service.title + "». Дата и время: " + date + " в " + time + ". Запись подтверждена.");
-    return json({ ok: true, booking_id: bookingId, status: "confirmed" }, 201, headers);
+
+    await notifyTelegram(
+      client.id,
+      "Мастер записал вас на услугу «" + service.title + "». Дата и время: " + date + " в " + time + ". Запись подтверждена."
+    );
+
+    return json({
+      ok: true,
+      booking_id: bookingId,
+      status: "confirmed",
+      guest_booking: false,
+      requires_lk_for_notifications: false,
+    }, 201, headers);
   }
 
   // История услуг клиента видна мастеру только в рамках его собственных завершённых/прошлых записей.
@@ -769,10 +1147,10 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
     const { data: profile, error: profileError } = await db.from("users")
       .select("timezone").eq("id", masterId).single();
     if (profileError) throw profileError;
-    const startIso = localSlotIso(from, "00:00", profile.timezone || "Europe/Moscow");
+    const startIso = localSlotIso(from, "00:00", profile.timezone || "Asia/Irkutsk");
     const [year, month, day] = to.split("-").map(Number);
     const nextDate = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
-    const endIso = localSlotIso(nextDate, "00:00", profile.timezone || "Europe/Moscow");
+    const endIso = localSlotIso(nextDate, "00:00", profile.timezone || "Asia/Irkutsk");
     const { data, error } = await db.from("bookings")
       .select("id,client_id,master_id,service_id,slot_time,status,created_at,duration_minutes,service_title_snapshot,price_snapshot,notification_channel,client:users!bookings_client_id_fkey(id,full_name,phone),service:services!bookings_service_id_fkey(id,title,price,duration_minutes,duration_max_minutes),change_requests:booking_change_requests(id,requested_slot_time,status,created_at),conflicts:booking_conflicts(id,conflict_type,description,created_at,resolved_at)")
       .eq("master_id", masterId).gte("slot_time", startIso).lt("slot_time", endIso)
@@ -826,6 +1204,29 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
   }
 
   const bookingStatusMatch = path.match(/\/master\/bookings\/([0-9a-f-]{36})\/status$/i);
+  const guestBookingStatusMatch = path.match(/\/master\/guest-bookings\/([0-9a-f-]+)\/status$/i);
+  if (guestBookingStatusMatch && method === "POST") {
+    const input = await body(req);
+    const nextStatus = input?.status;
+    if (!["confirmed", "cancelled", "completed"].includes(nextStatus)) {
+      return json({ error: "invalid_status" }, 400, headers);
+    }
+    const allowedCurrent = nextStatus === "confirmed" ? ["pending"] :
+      nextStatus === "completed" ? ["confirmed"] : ["pending", "confirmed"];
+
+    const { data, error } = await db
+      .from("guest_bookings")
+      .update({ status: nextStatus })
+      .eq("id", guestBookingStatusMatch[1])
+      .eq("master_id", masterId)
+      .in("status", allowedCurrent)
+      .select("id,status,requires_lk_for_notifications")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return json({ error: "guest_booking_not_found_or_transition_invalid" }, 409, headers);
+
+    return json({ ok: true, booking: data, is_guest: true }, 200, headers);
+  }
   if (bookingStatusMatch && method === "POST") {
     const input = await body(req);
     const nextStatus = input?.status;
@@ -849,7 +1250,7 @@ async function masterRoute(req: Request, path: string, headers: HeadersInit) {
       const { data: masterProfile } = await db.from("users").select("timezone").eq("id", masterId).single();
       if (notice) {
         const when = new Intl.DateTimeFormat("ru-RU", {
-          timeZone: masterProfile?.timezone || "Europe/Moscow", dateStyle: "long", timeStyle: "short",
+          timeZone: masterProfile?.timezone || "Asia/Irkutsk", dateStyle: "long", timeStyle: "short",
         }).format(new Date(notice.slot_time));
         const message = nextStatus === "confirmed"
           ? "Ваша запись подтверждена мастером. " + (notice.service?.title || "") + " — " + when + "."
@@ -1006,10 +1407,15 @@ Deno.serve(async (req: Request) => {
 
   // Убираем служебный префикс Supabase Functions: маршруты ниже ожидают путь от корня auth-api.
   const path = new URL(req.url).pathname
-    // В зависимости от прокси URL может содержать как путь функции Supabase, так и исходный путь Vercel.
-    .replace(/^\/(?:functions\/v1\/auth-api|api\/auth)(?=\/|$)/, "")
-    .replace(/\/$/, "") || "/";
+  .replace(/^\/(?:functions\/v1\/auth-api|api\/auth|auth-api)(?=\/|$)/, "")
+  .replace(/\/$/, "") || "/";
+      console.log("AUTH ROUTE DEBUG:", {
+  method: req.method,
+  pathname: new URL(req.url).pathname,
+  path,
+});
   try {
+    if (path.startsWith("/public/")) return await publicRoute(req, path, headers);
     if (path.includes("/master/")) return await masterRoute(req, path, headers);
     if (path.includes("/client/")) return await clientRoute(req, path, headers);
 
@@ -1017,6 +1423,103 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, service: "auth-api" }, 200, headers);
     }
 
+    // Проверка существования пользователя по номеру телефона.
+    if (path === "/check-phone" && req.method === "POST") {
+      const input = await body(req);
+      const phone = input?.phone;
+
+      if (!phoneValid(phone)) {
+        return json({ error: "invalid_input" }, 400, headers);
+      }
+
+      // Ограничиваем частоту проверок одного номера.
+      if (!await rateLimit(`check-phone:${phone}`, 10, 900)) {
+        return json({ error: "rate_limited" }, 429, headers);
+      }
+
+      // Ищем пользователя в таблице users.
+      const { data: user, error: userError } = await db
+        .from("users")
+        .select("id, password_hash")
+        .eq("phone", phone)
+        .maybeSingle();
+
+      if (userError) throw userError;
+
+      // Пользователь не найден.
+      if (!user) {
+        return json({
+          exists: false,
+          has_password: false,
+          tg_linked: false,
+        }, 200, headers);
+      }
+
+      // Проверяем привязку Telegram через существующую RPC.
+      const { data: telegramId, error: telegramError } = await db.rpc(
+        "auth_get_user_messenger",
+        {
+          p_public_user_id: user.id,
+          p_provider: "telegram",
+        }
+      );
+
+      if (telegramError) throw telegramError;
+
+      return json({
+        exists: true,
+        has_password: Boolean(user.password_hash),
+        tg_linked: typeof telegramId === "string" && telegramId.length > 0,
+      }, 200, headers);
+    }
+
+    // Регистрация нового клиента (для номеров, которых нет в users)
+    if (path.endsWith("/register") && req.method === "POST") {
+      const input = await body(req);
+      const fullName = typeof input?.full_name === "string" ? input.full_name.trim() : "";
+      const phone = typeof input?.phone === "string" ? input.phone.trim() : "";
+      const password = typeof input?.password === "string" ? input.password : "";
+
+      if (!fullName || fullName.length > 120 || !phoneValid(phone) || password.length < 8 || password.length > 128) {
+        return json({ error: "invalid_input" }, 400, headers);
+      }
+
+      if (!await rateLimit(`register:${phone}`, 5, 900)) {
+        return json({ error: "rate_limited" }, 429, headers);
+      }
+
+      const { data: existing, error: existErr } = await db
+        .from("users")
+        .select("id")
+        .eq("phone", phone)
+        .maybeSingle();
+      if (existErr) throw existErr;
+      if (existing) {
+        return json({ error: "phone_exists" }, 409, headers);
+      }
+
+      const salt = randomHex(16);
+      const passwordHash = `${salt}:${await sha256(`${salt}:${password}`)}`;
+
+      const { data: createdUser, error: insertUserErr } = await db
+        .from("users")
+        .insert({
+          phone,
+          full_name: fullName,
+          role: "client",
+          timezone: "Asia/Irkutsk",
+          password_hash: passwordHash,
+        })
+        .select("id,full_name,phone,role,timezone")
+        .single();
+      if (insertUserErr) throw insertUserErr;
+
+      return json({
+        ok: true,
+        user_id: createdUser.id,
+        user: createdUser,
+      }, 201, headers);
+    }
     if (path.endsWith("/link/start") && req.method === "POST") {
       const input = await body(req);
       const phone = input?.phone;

@@ -15,9 +15,20 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.SUPABASE_ANON_KEY': JSON.stringify(env.SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY ?? ''),
     },
     server: {
-      // Фиксируем 127.0.0.1 и порт 5173 для предсказуемого запуска в Windows
       host: '127.0.0.1',
       port: 5173,
+      proxy: {
+        '/api/auth': {
+          target: 'https://hwjkdvozvmrdowxcguih.supabase.co',
+          changeOrigin: true,
+          secure: true,
+          rewrite: (path) =>
+            path.replace(
+              /^\/api\/auth/,
+              '/functions/v1/auth-api'
+            ),
+        },
+      },
     },
   }
 })

@@ -60,12 +60,12 @@ function nextDateKey(date: string) {
 
 // Отправляет сводку одному мастеру. Запись в журнал защищает от повторных сообщений при повторном запуске cron.
 async function sendMasterDigest(master: { id: string; timezone: string | null }) {
-  const timezone = master.timezone || "Europe/Moscow";
+  const timezone = master.timezone || "Asia/Irkutsk";
   let local: Record<string, string>;
   try {
     local = localNowParts(timezone);
   } catch {
-    local = localNowParts("Europe/Moscow");
+    local = localNowParts("Asia/Irkutsk");
   }
 
   // Сводка отправляется ровно в 20:00 по локальному времени каждого мастера.
